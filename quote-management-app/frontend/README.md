@@ -102,6 +102,8 @@ The server forwards it as `PATCH {QUOTEDATA_BASE_URL}/quote/{quoteRequestId}`. Q
 
 This is the browser half of stories BXTFOMW-26558, 26559, 26562, 26563 and 26564. The backend APIs (Handoff, Initialize, `/me/permissions`, quote APIs, token validation, audit, sessions, `frame-ancestors`) are built separately, so every part below is **off by default** and the app behaves exactly as before until its flag is turned on in `src/config.js`.
 
+**The full backend contract** (URLs, requests, responses, error codes, Redis data, enforcement rules, and the gaps found in the code) is in [`OMW_BACKEND_API_SPEC.md`](OMW_BACKEND_API_SPEC.md).
+
 | Story | What the UI does | Flag |
 | --- | --- | --- |
 | 26558 / 26563 Permissions | Reads `GET <access.permissionsUrl>` once after sign-in and shows only the permitted screens and buttons | `access.enabled` |
