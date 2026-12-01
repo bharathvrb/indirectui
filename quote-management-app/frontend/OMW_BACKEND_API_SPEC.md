@@ -371,7 +371,7 @@ In a CASE session remove `LIST_ALL_QUOTES` and `VIEW_ANY_QUOTE`, then lower by t
 | Setting | Meaning |
 | --- | --- |
 | `OMW_APP_ID` | Entra app ID. Expected `aud` is `api://<OMW_APP_ID>` |
-| `ENTRA_TENANT_ID` | `906aefe9-76a7-4f65-b82d-5ec20775d5aa` (Epic). Issuer `https://login.microsoftonline.com/<tenant>/v2.0`, JWKS `…/discovery/v2.0/keys` |
+| `ENTRA_TENANT_ID` | The directory (tenant) ID, kept out of Git (the epic lists it). Issuer `https://login.microsoftonline.com/<tenant>/v2.0`, JWKS `…/discovery/v2.0/keys` |
 | `OMW_API_SCOPE` | Required `scp` value for Handoff and Dynamics calls |
 | `ALLOWED_AZP` | Per-environment list: the Dynamics app ID(s) |
 | `EMAIL_CLAIM` | Which token claim holds the email (to confirm with IAM) |
