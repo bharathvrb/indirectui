@@ -41,7 +41,7 @@
 
     function initializeSso() {
         if (!config.clientId || !config.tenantId ||
-            /YOUR_|HERE/.test(config.clientId + config.tenantId)) return Promise.resolve();
+            /YOUR_|HERE|\*{4}/.test(config.clientId + config.tenantId)) return Promise.resolve();
         if (!window.msal) {
             failed(new Error('Authentication library is unavailable.'));
             return Promise.resolve();

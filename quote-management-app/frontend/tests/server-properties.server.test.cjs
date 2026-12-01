@@ -60,6 +60,11 @@ test('a missing file loads nothing, Windows line endings work, and the committed
     const committed = fs.readFileSync(path.join(__dirname, '..', 'server.properties'), 'utf8');
     assert.match(committed, /^QUOTEDATA_CLIENT_SECRET=<[^>]+>$/m);
     assert.match(committed, /^LOCAL_LOGIN_PASSWORD=<[^>]+>$/m);
+    // IDs and account names stay out of Git too: placeholders only, and no GUID anywhere in the committed file.
+    for (const key of ['QUOTEDATA_CLIENT_ID', 'SSO_CLIENT_ID', 'SSO_TENANT_ID', 'LOCAL_LOGIN_USERNAME']) {
+        assert.match(committed, new RegExp('^' + key + '=<[^>]+>$', 'm'));
+    }
+    assert.doesNotMatch(committed, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);
 });
 
 // ---- Static hosting and SPA route fallback ----

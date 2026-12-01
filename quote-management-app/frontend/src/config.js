@@ -38,9 +38,10 @@ window.APP_CONFIG = Object.assign({
 }, window.APP_CONFIG || {});
 
 window.AUTH_CONFIG = Object.assign({
-    // Temporary ONP UI LOWER - INT registration, matching ONP's public MSAL settings.
-    clientId: 'ae57677b-0389-4a92-bbf5-078156e0886b',
-    tenantId: '906aefe9-76a7-4f65-b82d-5ec20775d5aa',
+    // Masked in Git on purpose. Put the real app (client) ID and tenant ID in dist/config.js on the server, or in a
+    // local copy of this file that you do not commit. While they are ****, SSO shows as not configured.
+    clientId: '****',
+    tenantId: '****',
     loginScopes: ['openid', 'profile', 'email', 'User.Read'],
     loginPrompt: 'select_account',
     redirectUri: window.location.origin + '/'
