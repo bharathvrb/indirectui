@@ -29,7 +29,7 @@ angular.module('quoteManagement')
 
         function configured() {
             return !!(config.clientId && config.tenantId &&
-                !/YOUR_|HERE/.test(config.clientId + config.tenantId) &&
+                !/YOUR_|HERE|\*{4}/.test(config.clientId + config.tenantId) &&
                 validScopes(loginScopes()));
         }
 

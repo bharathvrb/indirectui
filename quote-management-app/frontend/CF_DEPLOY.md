@@ -22,7 +22,10 @@ cf push --no-start
 Set the secrets (they are not in the manifest) and start:
 
 ```bash
+cf set-env omw-quote-management-ui QUOTEDATA_CLIENT_ID '<client id from the requirement document>'
 cf set-env omw-quote-management-ui QUOTEDATA_CLIENT_SECRET '<client secret from the requirement document>'
+cf set-env omw-quote-management-ui SSO_CLIENT_ID '<app (client) ID>'
+cf set-env omw-quote-management-ui SSO_TENANT_ID '<tenant ID>'
 cf set-env omw-quote-management-ui LOCAL_LOGIN_USERNAME '<username>'
 cf set-env omw-quote-management-ui LOCAL_LOGIN_PASSWORD '<password>'
 cf start omw-quote-management-ui
@@ -60,11 +63,12 @@ cf app omw-quote-management-ui     # shows the route
 
 | Setting | Where | Notes |
 | --- | --- | --- |
-| `QUOTEDATA_CLIENT_ID`, `QUOTEDATA_SCOPE`, `QUOTEDATA_TOKEN_URL`, `QUOTEDATA_BASE_URL` | `manifest.yml` | Public values from the requirement document. |
+| `QUOTEDATA_SCOPE`, `QUOTEDATA_TOKEN_URL`, `QUOTEDATA_BASE_URL` | `manifest.yml` | Public values from the requirement document. |
+| `QUOTEDATA_CLIENT_ID` | `cf set-env` | Kept out of Git. |
 | `QUOTEDATA_CLIENT_SECRET` | `cf set-env` | Secret. |
 | `LOCAL_LOGIN_USERNAME`, `LOCAL_LOGIN_PASSWORD` | `cf set-env` | Secret; both or neither. |
 | `QUOTEDATA_RETRY_ENABLED` | `manifest.yml` | `"false"` until the retry endpoint exists. Also set `features.retryEnabled: true` in `src/config.js`, then push again. |
-| `SSO_CLIENT_ID`, `SSO_TENANT_ID` | `manifest.yml` | Must match `AUTH_CONFIG` in `src/config.js`. |
+| `SSO_CLIENT_ID`, `SSO_TENANT_ID` | `cf set-env` | Kept out of Git. Must match `AUTH_CONFIG` in `dist/config.js`, where the same two IDs are set on the server (`src/config.js` holds `****`). |
 | `QM_PUBLIC_ORIGIN` | `cf set-env` (optional) | Only for a custom domain or several routes. |
 | `src/config.js` | repository | Browser settings; changing it needs a new `cf push`. |
 

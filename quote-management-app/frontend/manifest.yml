@@ -19,14 +19,12 @@ applications:
       # The build needs the dev dependencies (gulp).
       NPM_CONFIG_PRODUCTION: "false"
       NPM_CONFIG_INCLUDE: dev
-      # Public settings only. Secrets are set with `cf set-env`.
-      QUOTEDATA_CLIENT_ID: orion_dev
+      # Public settings only. Secrets and account/app IDs (QUOTEDATA_CLIENT_ID, SSO_CLIENT_ID, SSO_TENANT_ID) are
+      # kept out of Git: set them with `cf set-env` (see CF_DEPLOY.md).
       QUOTEDATA_SCOPE: orion:orion-dev
       QUOTEDATA_TOKEN_URL: https://sat-ci.codebig2.net/v2/ws/token.oauth2
       QUOTEDATA_BASE_URL: https://quotedata-flx.as-g8.cf.comcast.net/quotedata/v1
       QUOTEDATA_RETRY_ENABLED: "false"
-      SSO_CLIENT_ID: ae57677b-0389-4a92-bbf5-078156e0886b
-      SSO_TENANT_ID: 906aefe9-76a7-4f65-b82d-5ec20775d5aa
       # Count sign-in attempts per real client (the router appends the client address).
       QM_TRUST_PROXY: "true"
       # QM_PUBLIC_ORIGIN is taken from the app's route automatically. Set it only for a custom domain:

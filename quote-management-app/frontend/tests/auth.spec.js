@@ -75,6 +75,10 @@ describe('Common SSO workspace', function() {
         expect(auth.isSsoConfigured()).toBe(true);
         fakeWindow.AUTH_CONFIG.clientId = '';
         expect(auth.isSsoConfigured()).toBe(false);
+        // The committed config keeps the real IDs out of Git as ****; that must read as "not configured".
+        fakeWindow.AUTH_CONFIG.clientId = '****';
+        fakeWindow.AUTH_CONFIG.tenantId = '****';
+        expect(auth.isSsoConfigured()).toBe(false);
     });
 
     it('requests only OIDC scopes on login by default', function() {
