@@ -156,36 +156,48 @@
 
   <div ng-if="activeTab === 'customer'" role="tabpanel" id="detail-panel-customer" aria-labelledby="detail-tab-customer">
     <section class="card mb-3 qm-section-card qm-profile" aria-label="Customer profile">
-      <span class="qm-profile-mark" aria-hidden="true">{{customerInitial()}}</span>
-      <div class="qm-profile-main">
-        <h3 class="qm-profile-name">{{displayValue(customer.customerName)}}</h3>
-        <p class="qm-profile-trading" ng-if="canCopy(customer.tradingName)"><span class="qm-lbl">Trading name</span> {{customer.tradingName}}</p>
-      </div>
-      <button class="btn btn-sm btn-outline-primary qm-profile-export" ng-click="exportCustomerCsv()" ng-disabled="!canExportCustomer()">
-        <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>Export CSV
-      </button>
-      <dl class="qm-kv-grid">
-        <div class="qm-kv" ng-repeat="field in customerDetailFields">
-          <dt>{{field[1]}}</dt>
-          <dd ng-class="{'is-empty': !canCopy(customer[field[0]])}">{{displayValue(customer[field[0]])}}</dd>
+      <div class="qm-profile-banner" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="qm-profile-top">
+        <span class="qm-profile-mark" aria-hidden="true">{{customerInitial()}}</span>
+        <div class="qm-profile-main">
+          <h3 class="qm-profile-name">{{displayValue(customer.customerName)}}</h3>
+          <p class="qm-profile-trading" ng-if="canCopy(customer.tradingName)"><span class="qm-lbl">Trading name</span> {{customer.tradingName}}</p>
         </div>
-      </dl>
+        <button class="btn btn-sm btn-outline-primary qm-profile-export" ng-click="exportCustomerCsv()" ng-disabled="!canExportCustomer()">
+          <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>Export CSV
+        </button>
+      </div>
+      <div class="qm-fact-panels">
+        <section class="qm-fact-panel" ng-repeat="group in customerFactGroups() track by group.title" aria-label="{{group.title}}">
+          <h4 class="qm-fact-title"><i class="bi {{group.icon}}" aria-hidden="true"></i>{{group.title}}</h4>
+          <dl class="qm-kv-grid">
+            <div class="qm-kv" ng-repeat="field in group.fields track by field[0]">
+              <dt>{{field[1]}}</dt>
+              <dd ng-class="{'is-empty': !canCopy(customer[field[0]])}">{{displayValue(customer[field[0]])}}</dd>
+            </div>
+          </dl>
+        </section>
+      </div>
     </section>
 
     <section class="card mb-3 qm-section-card qm-address" aria-label="Address">
-      <span class="qm-address-pin" aria-hidden="true"><i class="bi bi-geo-alt-fill"></i></span>
+      <div class="qm-map" aria-hidden="true"><span class="qm-map-pin"><i class="bi bi-geo-alt-fill"></i></span></div>
       <div class="qm-address-text">
+        <p class="qm-eyebrow">Service address</p>
         <h3 class="qm-card-title">Address</h3>
         <p class="qm-address-line">{{displayValue(customerAddress.street1)}}<span ng-if="customerAddress.street2">, {{customerAddress.street2}}</span></p>
         <p class="qm-address-sub">
           <span ng-if="customerAddress.city">{{customerAddress.city}}</span><span ng-if="customerAddress.state">, {{customerAddress.state}}</span>
           <span ng-if="customerAddress.postCode"> {{customerAddress.postCode}}</span><span ng-if="customerAddress.country"> · {{customerAddress.country}}</span>
         </p>
+        <ul class="qm-tags qm-address-geo" ng-if="canCopy(customerAddress.latitude) || canCopy(customerAddress.longitude)">
+          <li><b>Latitude</b>{{displayValue(customerAddress.latitude)}}</li>
+          <li><b>Longitude</b>{{displayValue(customerAddress.longitude)}}</li>
+        </ul>
       </div>
-      <ul class="qm-tags qm-address-geo" ng-if="canCopy(customerAddress.latitude) || canCopy(customerAddress.longitude)">
-        <li><b>Latitude</b>{{displayValue(customerAddress.latitude)}}</li>
-        <li><b>Longitude</b>{{displayValue(customerAddress.longitude)}}</li>
-      </ul>
+      <button type="button" class="btn btn-sm btn-outline-primary qm-address-copy" ng-if="addressText()" ng-click="copyValue(addressText())">
+        <i class="bi bi-clipboard me-1" aria-hidden="true"></i>Copy address
+      </button>
     </section>
 
     <section aria-label="Contacts">
@@ -199,6 +211,11 @@
 
   <div ng-if="activeTab === 'sites'" role="tabpanel" id="detail-panel-sites" aria-labelledby="detail-tab-sites">
     <p class="qm-section-hint"><i class="bi bi-hand-index" aria-hidden="true"></i>Select a site to scope products, promotions, processing and errors.</p>
+    <div class="qm-stat-strip" ng-if="sites.length" role="group" aria-label="Site summary">
+      <div class="qm-stat"><i class="bi bi-geo-alt-fill" aria-hidden="true"></i><b>{{siteStats().total}}</b><span>Sites</span></div>
+      <div class="qm-stat is-good"><i class="bi bi-check-circle-fill" aria-hidden="true"></i><b>{{siteStats().active}}</b><span>Active</span></div>
+      <div class="qm-stat is-bad" ng-if="siteStats().removed"><i class="bi bi-trash3-fill" aria-hidden="true"></i><b>{{siteStats().removed}}</b><span>Removed</span></div>
+    </div>
     <div class="card qm-section-card" ng-if="sites.length === 0"><div class="qm-empty-inline">Sites: No records found</div></div>
     <div class="qm-site-grid">
       <article class="qm-site" ng-repeat="site in sites track by site._key" id="{{site._key}}" tabindex="-1"
@@ -255,6 +272,12 @@
   </div>
 
   <div ng-if="activeTab === 'products'" role="tabpanel" id="detail-panel-products" aria-labelledby="detail-tab-products">
+    <div class="qm-stat-strip" ng-if="filteredSites().length" role="group" aria-label="Product summary">
+      <div class="qm-stat"><i class="bi bi-box-seam-fill" aria-hidden="true"></i><b>{{productStats().total}}</b><span>Products</span></div>
+      <div class="qm-stat"><i class="bi bi-boxes" aria-hidden="true"></i><b>{{productStats().bundles}}</b><span>Bundles</span></div>
+      <div class="qm-stat is-bad" ng-if="productStats().removed"><i class="bi bi-trash3-fill" aria-hidden="true"></i><b>{{productStats().removed}}</b><span>Removed</span></div>
+      <div class="qm-stat is-warn" ng-if="productStats().failed"><i class="bi bi-exclamation-triangle-fill" aria-hidden="true"></i><b>{{productStats().failed}}</b><span>Need attention</span></div>
+    </div>
     <div class="card qm-section-card" ng-if="!filteredSites().length"><div class="qm-empty-inline">Products: No records found</div></div>
     <section class="card mb-3 qm-section-card qm-product-site" ng-repeat="site in filteredSites() track by site._key" aria-label="Products at {{site.siteName}}">
       <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -264,7 +287,7 @@
       <div class="qm-product-list">
         <div class="qm-empty-inline" ng-if="site.visibleItems.length === 0">Products: No records found</div>
         <article class="qm-product" ng-repeat="item in site.visibleItems track by item._key" id="{{item._key}}" tabindex="-1"
-                 ng-class="{'is-focus': focusItemId === item.itemId, 'is-removed': isRemoved(item), 'is-child': item._depth > 0}"
+                 ng-class="[actionClass(item), {'is-focus': focusItemId === item.itemId, 'is-removed': isRemoved(item), 'is-child': item._depth > 0}]"
                  ng-style="{'margin-left': (item._depth * 28) + 'px'}">
           <div class="qm-product-head">
             <button class="qm-tree-toggle" ng-if="item._hasChildren" ng-click="toggleItem(site, item)" aria-expanded="{{item._expanded}}"
@@ -326,6 +349,12 @@
 
   <div ng-if="activeTab === 'promotions'" role="tabpanel" id="detail-panel-promotions" aria-labelledby="detail-tab-promotions">
     <div class="card qm-section-card" ng-if="!promotionGroups().length"><div class="qm-empty-inline">Promotions: No records found</div></div>
+    <div class="qm-stat-strip" ng-if="promotionGroups().length" role="group" aria-label="Promotion summary">
+      <div class="qm-stat"><i class="bi bi-tags-fill" aria-hidden="true"></i><b>{{promotionStats().total}}</b><span>Promotions</span></div>
+      <div class="qm-stat is-good"><i class="bi bi-patch-check-fill" aria-hidden="true"></i><b>{{promotionStats().qualified}}</b><span>Qualified</span></div>
+      <div class="qm-stat is-good"><i class="bi bi-check2-circle" aria-hidden="true"></i><b>{{promotionStats().applied}}</b><span>Applied</span></div>
+      <div class="qm-stat is-warn" ng-if="promotionStats().pending"><i class="bi bi-hourglass-split" aria-hidden="true"></i><b>{{promotionStats().pending}}</b><span>Pending</span></div>
+    </div>
     <section class="mb-3" ng-repeat="group in promotionGroups() track by group.item._key" aria-label="Promotions for {{group.item.productOfferingName}}">
       <h3 class="qm-card-title qm-block-title"><i class="bi bi-box-seam" aria-hidden="true"></i>{{displayValue(group.item.productOfferingName)}} <code class="ms-1">{{displayValue(group.item.itemId)}}</code>
         <span class="small text-muted ms-auto"><i class="bi bi-geo-alt me-1" aria-hidden="true"></i>{{displayValue(group.site.siteName)}}</span></h3>

@@ -269,7 +269,11 @@ describe('Unified quote detail workspace', function() {
     expect(shown.length + 2).toBe(scope.customerFields.length);
     scope.setTab('customer'); root.$digest();
     var labels = Array.prototype.map.call(element[0].querySelectorAll('#detail-panel-customer .qm-profile .qm-kv dt'), function(dt) { return dt.textContent; });
-    expect(labels).toEqual(scope.customerDetailFields.map(function(field) { return field[1]; }));
+    // Same fields, now in four titled panels (Classification, Business, Identifiers, Territory).
+    var grouped = [];
+    scope.customerFactGroups().forEach(function(group) { group.fields.forEach(function(field) { grouped.push(field[1]); }); });
+    expect(labels).toEqual(grouped);
+    expect(labels.slice().sort()).toEqual(scope.customerDetailFields.map(function(field) { return field[1]; }).sort());
     expect(element[0].querySelector('#detail-panel-customer .qm-profile .qm-tags')).toBeNull();
     scope.customer.customerName = 'acme';
     expect(scope.customerInitial()).toBe('A');
