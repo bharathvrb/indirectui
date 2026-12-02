@@ -806,11 +806,22 @@ describe('Unified quote search workspace', function() {
         expect(lastRequest().size).toBe(25);
         resolve(0, fiftyRows(25), { totalElements: 277, size: 25, totalPages: 12 });
         var page = mount();
-        var buttons = Array.prototype.map.call(page.querySelectorAll('.qm-size-seg button'), function(b) { return b.textContent.trim(); });
-        expect(buttons).toEqual(['10', '25', '50', '100']);
-        expect(page.querySelector('.qm-size-seg button.is-active').textContent.trim()).toBe('25');
-        angular.element(page.querySelectorAll('.qm-size-seg button')[2]).triggerHandler('click');
-        root.$digest(); timeout.flush(); 
+        var opener = page.querySelector('#size-open');
+        expect(opener.textContent).toContain('Quotes to load');
+        expect(opener.querySelector('.qm-size-count').textContent).toBe('25');
+        expect(document.querySelector('#size-pop')).toBeNull();
+        angular.element(opener).triggerHandler('click'); root.$digest();
+        var buttons = Array.prototype.map.call(document.querySelectorAll('#size-pop .qm-bubble'), function(b) { return b.textContent.trim(); });
+        expect(buttons).toEqual(['10', '25', '50', '75', '100']);
+        expect(document.querySelector('#size-pop .qm-bubble.is-active').textContent.trim()).toBe('25');
+        // A bigger number is a bigger circle.
+        var widths = Array.prototype.map.call(document.querySelectorAll('#size-pop .qm-bubble'), function(b) { return parseInt(b.style.width, 10); });
+        expect(widths).toEqual(widths.slice().sort(function(x, y) { return x - y; }));
+        expect(widths[4]).toBeGreaterThan(widths[0]);
+        angular.element(document.querySelectorAll('#size-pop .qm-bubble')[2]).triggerHandler('click');
+        root.$digest(); timeout.flush();
+        expect(document.querySelector('#size-pop')).toBeNull();
+        expect(page.querySelector('#size-open .qm-size-count').textContent).toBe('50');
         expect(requests.length).toBe(2);
         expect(lastRequest().page).toBe(0);
         expect(lastRequest().size).toBe(50);
@@ -855,22 +866,23 @@ describe('Unified quote search workspace', function() {
         start('QuoteListCtrl', '/quotes');
         resolve(0, fiftyRows(25), { totalElements: 277, size: 25, totalPages: 12 });
         var page = mount();
+        angular.element(page.querySelector('#size-open')).triggerHandler('click'); root.$digest();
         function submit(value) {
-          angular.element(page.querySelector('#home-size-custom')).val(value).triggerHandler('input');
+          angular.element(document.querySelector('#home-size-custom')).val(value).triggerHandler('input');
           root.$digest();
-          angular.element(page.querySelector('.qm-size-custom')).triggerHandler('submit');
+          angular.element(document.querySelector('.qm-bubble-go')).triggerHandler('click');
           root.$digest();
         }
         submit('500');
-        var note = page.querySelector('#size-bar-note');
+        var note = document.querySelector('#size-pop-note');
         expect(note.textContent).toMatch(/whole number from 1 to 100/);
         expect(note.classList.contains('is-error')).toBe(true);
-        expect(page.querySelector('#home-size-custom').getAttribute('aria-invalid')).toBe('true');
+        expect(document.querySelector('#home-size-custom').getAttribute('aria-invalid')).toBe('true');
         expect(requests.length).toBe(1);
         submit('60'); timeout.flush();
         expect(lastRequest().size).toBe(60);
-        expect(page.querySelector('#size-bar-note').classList.contains('is-error')).toBe(false);
-        expect(page.querySelector('#home-size-custom').value).toBe('');
+        expect(document.querySelector('#size-pop')).toBeNull(); // loaded, so the pop-up closed
+        expect(page.querySelector('#size-open .qm-size-count').textContent).toBe('60');
       });
 
       it('honours APP_CONFIG.homePageSize and homePageSizeMax', function() {
@@ -1193,7 +1205,8 @@ describe('Unified quote search workspace', function() {
       expect(page.querySelector('.qm-title').textContent).toBe('Quotes');
       expect(page.querySelector('.qm-greeting')).toBeNull();
       expect(page.textContent).not.toMatch(/Good (morning|afternoon|evening)/);
-      expect(page.querySelector('a.qm-search-link').getAttribute('href')).toBe('#!/search');
+      // Search and the tour are in the left menu, not in the Home banner.
+      expect(page.querySelector('a.qm-search-link, #tour-open')).toBeNull();
     });
 
     it('Search starts with Look up by: one tile per lookup type, no value field, no request and no filters', function() {
@@ -1341,110 +1354,6 @@ describe('Unified quote search workspace', function() {
       expect(page.querySelector('.qm-action-btn')).toBeNull();
       expect(page.querySelector('.qm-idle-hidden quote-table')).not.toBeNull();
       window.APP_CONFIG.defaultListEnabled = original;
-    });
-  });
-
-  describe('product tour video', function() {
-    function mount() {
-      element = compile(templates[templatePaths[1]])(scope);
-      document.body.appendChild(element[0]);
-      root.$digest();
-      return element[0];
-    }
-
-    it('is offered on Home only, and the video is not in the page until it is opened', function() {
-      start('QuoteListCtrl', '/quotes');
-      var page = mount();
-      expect(page.querySelector('#tour-open').textContent).toContain('Watch tour');
-      expect(page.querySelector('video')).toBeNull();
-      expect(page.querySelector('#tour-dialog')).toBeNull();
-      scope.$destroy();
-      element.remove();
-      start('QuoteListCtrl', '/search');
-      expect(mount().querySelector('#tour-open')).toBeNull();
-    });
-
-    it('writes no media address in the template text, so nothing downloads before the dialog is opened', function() {
-      expect(templates[templatePaths[1]]).not.toMatch(/(?:\ssrc|poster)="assets\/media/);
-      expect(templates[templatePaths[1]]).toContain('ng-attr-src="{{tourFiles.mp4}}"');
-    });
-
-    it('opens a dialog with the video, an MP4 and a WebM source, a poster and chapter buttons', function() {
-      start('QuoteListCtrl', '/quotes');
-      var page = mount();
-      var opener = page.querySelector('#tour-open');
-      opener.focus();
-      angular.element(opener).triggerHandler('click');
-      root.$digest();
-      var dialog = page.querySelector('#tour-dialog');
-      expect(dialog.getAttribute('role')).toBe('dialog');
-      expect(dialog.getAttribute('aria-modal')).toBe('true');
-      var video = dialog.querySelector('video#tour-video');
-      expect(video.hasAttribute('controls')).toBe(true);
-      expect(video.getAttribute('preload')).toBe('metadata');
-      expect(video.getAttribute('poster')).toBe('assets/media/quote-management-tour.jpg');
-      var sources = Array.prototype.map.call(video.querySelectorAll('source'), function(source) { return source.getAttribute('src') + ' ' + source.getAttribute('type'); });
-      expect(sources).toEqual(['assets/media/quote-management-tour.mp4 video/mp4', 'assets/media/quote-management-tour.webm video/webm']);
-      var chapters = Array.prototype.map.call(dialog.querySelectorAll('.qm-tour-chapters button'), function(button) { return button.textContent.trim(); });
-      expect(chapters).toEqual(['Sign in', 'Home', 'Filters', 'Open a quote', 'Journey and errors', 'Mark completed', 'Tabs', 'Search', 'Support tickets']);
-      timeout.flush(0);
-      expect(document.activeElement).toBe(dialog.querySelector('#tour-close'));
-    });
-
-    it('lists chapters in order, each starting inside the video', function() {
-      start('QuoteListCtrl', '/quotes');
-      var times = scope.tourChapters.map(function(chapter) { return chapter.time; });
-      expect(times[0]).toBe(0);
-      times.forEach(function(time, index) { if (index) expect(time).toBeGreaterThan(times[index - 1]); });
-      expect(times[times.length - 1]).toBeLessThan(150);
-    });
-
-    it('jumps to a chapter and plays from there', function() {
-      start('QuoteListCtrl', '/quotes');
-      var page = mount();
-      scope.openTour(); root.$digest();
-      var video = page.querySelector('#tour-video');
-      var play = spyOn(video, 'play').and.returnValue(Promise.resolve());
-      angular.element(page.querySelectorAll('.qm-tour-chapters button')[3]).triggerHandler('click');
-      expect(play).toHaveBeenCalled();
-      scope.closeTour(); root.$digest();
-      expect(function() { scope.seekTour(10); }).not.toThrow(); // nothing to seek once the video is gone
-    });
-
-    it('closes with Close, Escape or a click outside, pauses the video and returns focus to Watch tour', function() {
-      start('QuoteListCtrl', '/quotes');
-      var page = mount();
-      var opener = page.querySelector('#tour-open');
-      [function() { angular.element(page.querySelector('#tour-close')).triggerHandler('click'); },
-       function() { scope.tourKeydown({ key: 'Escape', preventDefault: function() {} }); },
-       function() { angular.element(page.querySelector('.recovery-dialog-backdrop')).triggerHandler('click'); }].forEach(function(close) {
-        opener.focus();
-        angular.element(opener).triggerHandler('click');
-        root.$digest();
-        var pause = spyOn(page.querySelector('#tour-video'), 'pause');
-        close();
-        root.$digest();
-        timeout.flush(0);
-        expect(pause).toHaveBeenCalled();
-        expect(page.querySelector('#tour-dialog')).toBeNull();
-        expect(document.activeElement).toBe(opener);
-      });
-    });
-
-    it('keeps Tab inside the dialog', function() {
-      start('QuoteListCtrl', '/quotes');
-      var page = mount();
-      scope.openTour(); root.$digest();
-      var stops = page.querySelectorAll('#tour-dialog button, #tour-dialog video[controls]');
-      stops[stops.length - 1].focus();
-      var forward = { key: 'Tab', shiftKey: false, preventDefault: jasmine.createSpy('forward') };
-      scope.tourKeydown(forward);
-      expect(forward.preventDefault).toHaveBeenCalled();
-      expect(document.activeElement).toBe(stops[0]);
-      var back = { key: 'Tab', shiftKey: true, preventDefault: jasmine.createSpy('back') };
-      scope.tourKeydown(back);
-      expect(back.preventDefault).toHaveBeenCalled();
-      expect(document.activeElement).toBe(stops[stops.length - 1]);
     });
   });
 

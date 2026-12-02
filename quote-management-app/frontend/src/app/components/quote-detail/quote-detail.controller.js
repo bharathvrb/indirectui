@@ -1040,62 +1040,23 @@ angular.module('quoteManagement')
       // Customer tab: the profile card shows these two; every other field appears under its own label in the grid.
       var profileKeys = ['customerName', 'tradingName'];
       $scope.customerDetailFields = $scope.customerFields.filter(function(field) { return profileKeys.indexOf(field[0]) === -1; });
-      // Customer tab: the remaining fields in four titled panels. Any field not named here still lands in "More", so nothing is lost.
-      var FACT_GROUPS = [
-        { title: 'Classification', icon: 'bi-diagram-3-fill', keys: ['organizationType', 'channelType', 'customerType', 'customerSubType'] },
-        { title: 'Business', icon: 'bi-briefcase-fill', keys: ['industry', 'subIndustry', 'sic4', 'specialPopulation'] },
-        { title: 'Identifiers', icon: 'bi-fingerprint', keys: ['existingCustomerId', 'existingAgreementId', 'amdocsCustomerId'] },
-        { title: 'Territory', icon: 'bi-compass-fill', keys: ['custDivisionId', 'custRegionId'] }
-      ];
-      var factGroups = (function() {
-        var byKey = {};
-        $scope.customerDetailFields.forEach(function(field) { byKey[field[0]] = field; });
-        var used = {};
-        var groups = FACT_GROUPS.map(function(group) {
-          return { title: group.title, icon: group.icon, fields: group.keys.filter(function(key) { return byKey[key]; }).map(function(key) { used[key] = true; return byKey[key]; }) };
-        });
-        var rest = $scope.customerDetailFields.filter(function(field) { return !used[field[0]]; });
-        if (rest.length) groups.push({ title: 'More', icon: 'bi-three-dots', fields: rest });
-        return groups.filter(function(group) { return group.fields.length; });
-      })();
-      $scope.customerFactGroups = function() { return factGroups; };
+      // Customer tab: only the fields QuoteData actually returned, in one flat set; an empty field is not shown.
+      $scope.customerFacts = function() {
+        return $scope.customerDetailFields.filter(function(field) { return $scope.canCopy($scope.customer[field[0]]); });
+      };
+      var FACT_ICONS = {
+        organizationType: 'bi-building', channelType: 'bi-diagram-2', customerType: 'bi-person-badge', customerSubType: 'bi-person-lines-fill',
+        industry: 'bi-briefcase', subIndustry: 'bi-briefcase', sic4: 'bi-hash', specialPopulation: 'bi-stars',
+        custDivisionId: 'bi-grid', custRegionId: 'bi-globe2', existingCustomerId: 'bi-fingerprint',
+        existingAgreementId: 'bi-file-earmark-text', amdocsCustomerId: 'bi-fingerprint'
+      };
+      $scope.factIcon = function(key) { return FACT_ICONS[key] || 'bi-dot'; };
+      $scope.isIdField = function(key) { return /id$/i.test(key) || key === 'sic4'; };
       $scope.addressText = function() {
         var a = $scope.customerAddress || {};
         var street = [a.street1, a.street2].filter($scope.canCopy).join(', ');
         var place = [[a.city, a.state].filter($scope.canCopy).join(', '), a.postCode].filter($scope.canCopy).join(' ');
         return [street, place, a.country].filter(function(part) { return part && $scope.canCopy(part); }).join(', ');
-      };
-      // The small counts at the top of the Sites, Products and Promotions tabs.
-      $scope.siteStats = function() {
-        var removed = $scope.sites.filter($scope.isRemoved).length;
-        return { total: $scope.sites.length, removed: removed, active: $scope.sites.length - removed };
-      };
-      $scope.productStats = function() {
-        var stats = { total: 0, bundles: 0, removed: 0, failed: 0 };
-        var seen = {};
-        function walk(node) {
-          if (!node || seen[node._key || node.itemId]) return;
-          seen[node._key || node.itemId] = true;
-          stats.total++;
-          if (node.isBundle === true || String(node.isBundle).toLowerCase() === 'true') stats.bundles++;
-          if ($scope.isRemoved(node)) stats.removed++;
-          if (node._hasFailedStep || $scope.getStepStatusLabel(node.status) === 'Failed') stats.failed++;
-          asArray(node.children).forEach(walk);
-        }
-        $scope.filteredSites().forEach(function(site) { asArray(site.productItems).forEach(walk); });
-        return stats;
-      };
-      $scope.promotionStats = function() {
-        var stats = { total: 0, qualified: 0, applied: 0, pending: 0 };
-        $scope.promotionGroups().forEach(function(group) {
-          group.rows.forEach(function(promo) {
-            stats.total++;
-            if (promo.qualified) stats.qualified++;
-            if (promo.applied) stats.applied++;
-            if (String(promo.status || '').toUpperCase() === 'PENDING') stats.pending++;
-          });
-        });
-        return stats;
       };
       // The colour bar on the left of a product: what the quote does to it.
       $scope.actionClass = function(item) {

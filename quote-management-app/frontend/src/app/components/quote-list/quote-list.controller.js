@@ -54,7 +54,7 @@ angular.module('quoteManagement')
       var HOME_SIZE_KEY = 'omw-home-size';
       var LOAD_MORE_STEP = 25;
       $scope.sizeMax = HOME_SIZE_MAX;
-      $scope.sizeChoices = [10, 25, 50, 100].filter(function(n) { return n <= HOME_SIZE_MAX; });
+      $scope.sizeChoices = [10, 25, 50, 75, 100].filter(function(n) { return n <= HOME_SIZE_MAX; });
       // One object, so the bar (inside an ng-if, a child scope) and this controller always share the same fields.
       $scope.sizeForm = { custom: null, error: '' };
       function clampSize(value, fallback) {
@@ -156,58 +156,6 @@ angular.module('quoteManagement')
         $scope.searchTerm = item.term;
         $scope.searchBy = item.by;
         $scope.applyFilters();
-      };
-      // Home: "Watch tour" opens the product tour video. The video element only exists while the pop-up is open,
-      // so nothing is downloaded until someone asks for it.
-      $scope.tour = { open: false };
-      $scope.tourFiles = { poster: 'assets/media/quote-management-tour.jpg', mp4: 'assets/media/quote-management-tour.mp4', webm: 'assets/media/quote-management-tour.webm' };
-      // Chapter start times in seconds, matching the recorded tour (src/assets/media/quote-management-tour.mp4 and .webm).
-      $scope.tourChapters = [
-        { label: 'Sign in', time: 0 }, { label: 'Home', time: 10.2 }, { label: 'Filters', time: 22 }, { label: 'Open a quote', time: 34.7 },
-        { label: 'Journey and errors', time: 48.2 }, { label: 'Mark completed', time: 66.5 }, { label: 'Tabs', time: 80.5 },
-        { label: 'Search', time: 120.2 }, { label: 'Support tickets', time: 133.8 }
-      ];
-      var tourReturnFocus = null;
-      $scope.openTour = function() {
-        tourReturnFocus = document.activeElement;
-        $scope.tour.open = true;
-        $timeout(function() {
-          var close = document.getElementById('tour-close');
-          if (close) close.focus();
-        });
-      };
-      $scope.closeTour = function() {
-        var video = document.getElementById('tour-video');
-        if (video && video.pause) video.pause();
-        $scope.tour.open = false;
-        $timeout(function() {
-          if (tourReturnFocus && document.documentElement.contains(tourReturnFocus)) tourReturnFocus.focus();
-        });
-      };
-      $scope.seekTour = function(time) {
-        var video = document.getElementById('tour-video');
-        if (!video) return;
-        video.currentTime = time;
-        var started = video.play && video.play();
-        if (started && started.catch) started.catch(function() { /* the viewer can press play */ });
-      };
-      $scope.tourKeydown = function(event) {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          $scope.closeTour();
-        } else if (event.key === 'Tab') {
-          var dialog = document.getElementById('tour-dialog');
-          var elements = dialog && dialog.querySelectorAll('button:not([disabled]), video[controls]');
-          if (!elements || !elements.length) return;
-          var first = elements[0], last = elements[elements.length - 1];
-          if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault();
-            last.focus();
-          } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first.focus();
-          }
-        }
       };
       // Choosing what to look up by starts a fresh lookup: the old value and results belong to the old type.
       $scope.useSearchType = function(type) {
@@ -358,9 +306,57 @@ angular.module('quoteManagement')
         var raw = $scope.sizeForm.custom;
         if (raw === null || raw === undefined || raw === '') { $scope.sizeForm.error = 'Enter a whole number from 1 to ' + HOME_SIZE_MAX + '.'; return; }
         if (!Number.isInteger(Number(raw))) { $scope.sizeForm.error = 'Enter a whole number from 1 to ' + HOME_SIZE_MAX + '.'; return; }
-        $scope.setPageSize(Number(raw));
+        if ($scope.setPageSize(Number(raw))) $scope.closeSizeMenu();
       };
       $scope.isPresetSize = function() { return $scope.sizeChoices.indexOf($scope.pageSize) !== -1; };
+      // The "Quotes to load" pop-up: circles sized by their number. Choosing one loads at once and closes the pop-up.
+      $scope.sizeForm.open = false;
+      $scope.toggleSizeMenu = function() { $scope.sizeForm.open ? $scope.closeSizeMenu() : $scope.openSizeMenu(); };
+      // The hero card clips what overflows it, so the pop-up is fixed to the screen and placed under the button.
+      function placeSizeMenu() {
+        var opener = document.getElementById('size-open');
+        if (!opener || window.innerWidth < 576) { $scope.sizeForm.pos = {}; return; }
+        var box = opener.getBoundingClientRect();
+        $scope.sizeForm.pos = { top: Math.round(box.bottom + 10) + 'px', right: Math.max(16, Math.round(window.innerWidth - box.right)) + 'px' };
+      }
+      function onViewportChange() { $scope.$evalAsync(placeSizeMenu); }
+      function watchViewport(on) {
+        var method = on ? 'addEventListener' : 'removeEventListener';
+        window[method]('resize', onViewportChange);
+        window[method]('scroll', onViewportChange, true);
+      }
+      $scope.$on('$destroy', function() { watchViewport(false); });
+      $scope.openSizeMenu = function() {
+        placeSizeMenu();
+        watchViewport(true);
+        $scope.sizeForm.open = true;
+        $scope.sizeForm.error = '';
+        $timeout(function() {
+          var target = document.querySelector('#size-pop .qm-bubble.is-active') || document.querySelector('#size-pop .qm-bubble') || document.getElementById('home-size-custom');
+          if (target) target.focus({ preventScroll: true });
+        });
+      };
+      $scope.closeSizeMenu = function() {
+        watchViewport(false);
+        $scope.sizeForm.open = false;
+        $timeout(function() {
+          var opener = document.getElementById('size-open');
+          if (opener) opener.focus({ preventScroll: true });
+        });
+      };
+      $scope.sizeKeydown = function(event) {
+        if (event.key === 'Escape' && $scope.sizeForm.open) { event.preventDefault(); event.stopPropagation(); $scope.closeSizeMenu(); }
+      };
+      // Enter in the number box loads it; it must not submit the filter form around the banner.
+      $scope.customKeydown = function(event) {
+        if (event.key === 'Enter') { event.preventDefault(); $scope.applyCustomSize(); }
+      };
+      $scope.chooseSize = function(n) { if ($scope.setPageSize(n)) $scope.closeSizeMenu(); };
+      // A bigger number, a bigger circle (46 px for the smallest, 80 px for the largest).
+      $scope.bubbleStyle = function(n) {
+        var size = Math.round(46 + 34 * Math.min(1, Math.max(0, (n - 10) / 90)));
+        return { width: size + 'px', height: size + 'px' };
+      };
       $scope.moreStep = function() { return Math.min(LOAD_MORE_STEP, HOME_SIZE_MAX - $scope.pageSize); };
       // Offered only while the last answer filled the page, so there is probably more behind it.
       $scope.canLoadMore = function() {
