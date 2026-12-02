@@ -52,7 +52,12 @@ angular.module('quoteManagement')
       var HOME_SIZE_MAX = view.integer(appConfig.homePageSizeMax, 100, 1);
       var HOME_PAGE_SIZE = Math.min(HOME_SIZE_MAX, view.integer(appConfig.homePageSize, 25, 1));
       var HOME_SIZE_KEY = 'omw-home-size';
-      var LOAD_MORE_STEP = 25;
+      // Home asks the backend once for the chosen number of quotes and then works on those: the filters narrow them in the
+      // browser and the table shows them HOME_VIEW_SIZE at a time. Only Refresh, or a new count, asks the backend again.
+      var HOME_VIEW_SIZE = 25;
+      var homeRows = null;   // everything the last request returned
+      var homeKey = null;    // how many that request asked for
+      $scope.tablePageSize = $scope.latestOnly ? HOME_VIEW_SIZE : null;
       $scope.sizeMax = HOME_SIZE_MAX;
       $scope.sizeChoices = [10, 25, 50, 75, 100].filter(function(n) { return n <= HOME_SIZE_MAX; });
       // One object, so the bar (inside an ng-if, a child scope) and this controller always share the same fields.
@@ -178,12 +183,49 @@ angular.module('quoteManagement')
       var loader = view.createLoader($scope, 'quotes', function(page) {
         rememberOptions(page.items);
         if (page.items.length) rememberSearch();
+        if ($scope.latestOnly) { homeRows = page.items; homeKey = page.pageSize; }
         // Reflect a server-corrected page without requesting the same results again.
         if (lastQuery.page !== page.currentPage || lastQuery.size !== page.pageSize) {
           lastQuery = angular.extend({}, lastQuery, { page: page.currentPage, size: page.pageSize });
           $location.search(lastQuery).replace();
         }
+        if ($scope.latestOnly) refilterHome();
       });
+
+      // ---- Home: filter and page the quotes already loaded, without asking the backend again.
+      function sameText(a, b) { return String(a === null || a === undefined ? '' : a).toLowerCase() === String(b).toLowerCase(); }
+      function dayOf(value) {
+        var date = new Date(value);
+        return isNaN(date.getTime()) ? null : view.dateOnly(date);
+      }
+      function matchesFilters(row) {
+        var ok = filterKeys.every(function(key) {
+          var wanted = view.text($scope.filters[key]);
+          if (!wanted) return true;
+          // The standing default category is what the request itself asked for, so it is not applied a second time here.
+          if (key === 'category' && defaultCategory && sameText(wanted, defaultCategory)) return true;
+          return sameText(row[key], wanted) || (key === 'state' && sameText(view.stateLabel(row.state), wanted));
+        });
+        if (!ok) return false;
+        var from = view.dateOnly($scope.filters.fromDate), to = view.dateOnly($scope.filters.toDate);
+        if (!from && !to) return true;
+        var day = dayOf(row.createdAt);
+        return day !== null && (!from || day >= from) && (!to || day <= to);
+      }
+      function refilterHome() {
+        if (!homeRows) return;
+        var rows = homeRows.filter(matchesFilters);
+        var pages = Math.ceil(rows.length / HOME_VIEW_SIZE);
+        $scope.totalElements = rows.length;
+        $scope.totalPages = pages;
+        $scope.currentPage = Math.max(0, Math.min($scope.currentPage, pages - 1));
+        $scope.quotes = rows.slice($scope.currentPage * HOME_VIEW_SIZE, ($scope.currentPage + 1) * HOME_VIEW_SIZE);
+        $scope.kpis = view.summary(rows);
+        $scope.loading = false;
+        $scope.error = null;
+        $scope.dataReady = true;
+      }
+      function hideHome() { $scope.quotes = []; $scope.kpis = null; $scope.dataReady = false; }
 
       function cancelSearch() {
         if (searchTimer) $timeout.cancel(searchTimer);
@@ -205,7 +247,7 @@ angular.module('quoteManagement')
       }
 
       function queryString() {
-        var query = { page: $scope.isExactLookup() ? 0 : $scope.currentPage, size: $scope.pageSize };
+        var query = { page: $scope.isExactLookup() || $scope.latestOnly ? 0 : $scope.currentPage, size: $scope.pageSize };
         var search = view.text($scope.searchTerm);
         if (search) query.search = search;
         if ($scope.searchBy) query.searchBy = $scope.searchBy;
@@ -256,6 +298,14 @@ angular.module('quoteManagement')
       }
 
       function request(query) {
+        if ($scope.latestOnly) {
+          // The newest quotes only: the person's filters are applied to them here, not by the backend.
+          var base = { page: 0, size: query.size, sort: 'createdAt,desc' };
+          if (defaultCategory) base.category = defaultCategory;
+          homeRows = null;
+          loader.load(base);
+          return;
+        }
         var criteria = view.lookupCriteria(query.search, query.searchBy);
         if (criteria) {
           loader.load(angular.extend({ page: 0, size: query.size }, criteria));
@@ -274,6 +324,7 @@ angular.module('quoteManagement')
         cancelSearch();
         canonicalFilters();
         if (!validate()) {
+          if ($scope.latestOnly && homeRows) { hideHome(); lastQuery = null; return; }
           loader.reset();
           lastQuery = null;
           // An emptied search drops its value from the address too, so a reload does not bring it back.
@@ -284,10 +335,11 @@ angular.module('quoteManagement')
         if (!force && angular.equals(query, lastQuery)) return;
         lastQuery = angular.copy(query);
         $location.search(query);
-        request(query);
+        if ($scope.latestOnly && !force && homeRows && homeKey === query.size) refilterHome();
+        else request(query);
       }
 
-      // How many quotes Home loads: a preset, a number typed in, or "load more". Asks the backend again for page 0.
+      // How many quotes Home loads: a preset or a number typed in. Asks the backend again, for page 0 of that size.
       $scope.setPageSize = function(value) {
         var n = view.integer(value, null, 1);
         if (!$scope.latestOnly || n === null || n > HOME_SIZE_MAX) {
@@ -357,13 +409,6 @@ angular.module('quoteManagement')
         var size = Math.round(46 + 34 * Math.min(1, Math.max(0, (n - 10) / 90)));
         return { width: size + 'px', height: size + 'px' };
       };
-      $scope.moreStep = function() { return Math.min(LOAD_MORE_STEP, HOME_SIZE_MAX - $scope.pageSize); };
-      // Offered only while the last answer filled the page, so there is probably more behind it.
-      $scope.canLoadMore = function() {
-        return $scope.latestOnly && $scope.dataReady && !$scope.loading && !$scope.error && $scope.moreStep() > 0 &&
-          ($scope.quotes || []).length >= $scope.pageSize && ($scope.totalElements === null || $scope.totalElements === undefined || $scope.totalElements > $scope.quotes.length);
-      };
-      $scope.loadMore = function() { if ($scope.canLoadMore()) $scope.setPageSize($scope.pageSize + $scope.moreStep()); };
 
       $scope.applyFilters = function() {
         $scope.currentPage = 0;
@@ -394,9 +439,9 @@ angular.module('quoteManagement')
         commit(true);
       };
       $scope.goToPage = function(page) {
-        if ($scope.latestOnly) return;
         if (view.integer(page, null) === null || page >= $scope.totalPages || page === $scope.currentPage) return;
         $scope.currentPage = page;
+        if ($scope.latestOnly) { refilterHome(); return; }
         commit(false);
       };
       $scope.activeFilterChips = function() {
@@ -443,8 +488,9 @@ angular.module('quoteManagement')
         cancelSearch();
         readQuery();
         lastQuery = angular.copy(query);
-        if (validate()) request(query);
-        else loader.reset();
+        if (!validate()) { if ($scope.latestOnly && homeRows) hideHome(); else loader.reset(); return; }
+        if ($scope.latestOnly && homeRows && homeKey === query.size) refilterHome();
+        else request(query);
       });
       $scope.$on('$destroy', function() {
         cancelSearch();

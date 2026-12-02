@@ -1145,7 +1145,6 @@ body.is-login .app-topbar .qm-topbar-actions { margin-left: auto; }
 .qm-bubble-go:hover { transform: scale(1.08); }
 .qm-size-note { margin: 12px 4px 0; color: var(--qm-muted); font-size: var(--fs-sm); }
 .qm-size-note.is-error { color: var(--qm-red-text); font-weight: 600; }
-.qm-load-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 14px; margin-top: 14px; }
 @keyframes pop-in { from { opacity: 0; transform: translateY(-6px) scale(.96); } }
 @media (max-width: 575.98px) { .qm-size-pop { left: 16px; right: 16px; top: auto; bottom: 16px; width: auto; } .qm-size-pop::before { display: none; } }
 
