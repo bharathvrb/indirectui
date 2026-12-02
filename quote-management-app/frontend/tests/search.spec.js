@@ -24,7 +24,7 @@ describe('Unified quote search workspace', function() {
   });
 
   beforeEach(function() {
-    try { localStorage.removeItem('omw-recent-searches'); localStorage.removeItem('omw-filter-values'); } catch (error) { /* storage unavailable */ }
+    try { localStorage.removeItem('omw-recent-searches'); localStorage.removeItem('omw-filter-values'); localStorage.removeItem('omw-home-size'); } catch (error) { /* storage unavailable */ }
     originalConfig = window.APP_CONFIG;
     window.APP_CONFIG = angular.extend({}, window.APP_CONFIG, { quoteDataLookupOnly: false, defaultCategory: '' });
     requests = [];
@@ -787,14 +787,132 @@ describe('Unified quote search workspace', function() {
       return rows;
     }
 
-    it('asks for page 0 with 25 rows once, even when the address asks for another page or size', function() {
-      start('QuoteListCtrl', '/quotes?page=7&size=100');
+    it('asks for page 0 with 25 rows once, even when the address asks for another page', function() {
+      start('QuoteListCtrl', '/quotes?page=7');
       expect(requests.length).toBe(1);
       expect(requests[0].params.page).toBe(0);
       expect(requests[0].params.size).toBe(25);
       expect(scope.latestOnly).toBe(true);
       expect(scope.currentPage).toBe(0);
       expect(scope.pageSize).toBe(25);
+    });
+
+    describe('choosing how many quotes to load', function() {
+      function lastRequest() { return requests[requests.length - 1].params; }
+      function fiftyRows(n) { var rows = []; for (var i = 0; i < n; i++) rows.push({ quoteRequestId: 'Q-' + i, state: 'COMPLETED' }); return rows; }
+
+      it('starts at 25, loads a preset from the bar and remembers it for the next visit', function() {
+        start('QuoteListCtrl', '/quotes');
+        expect(lastRequest().size).toBe(25);
+        resolve(0, fiftyRows(25), { totalElements: 277, size: 25, totalPages: 12 });
+        var page = mount();
+        var buttons = Array.prototype.map.call(page.querySelectorAll('.qm-size-seg button'), function(b) { return b.textContent.trim(); });
+        expect(buttons).toEqual(['10', '25', '50', '100']);
+        expect(page.querySelector('.qm-size-seg button.is-active').textContent.trim()).toBe('25');
+        angular.element(page.querySelectorAll('.qm-size-seg button')[2]).triggerHandler('click');
+        root.$digest(); timeout.flush(); 
+        expect(requests.length).toBe(2);
+        expect(lastRequest().page).toBe(0);
+        expect(lastRequest().size).toBe(50);
+        expect(location.search().size).toBe(50);
+        expect(localStorage.getItem('omw-home-size')).toBe('50');
+        scope.$destroy();
+        start('QuoteListCtrl', '/quotes');
+        expect(lastRequest().size).toBe(50);
+      });
+
+      it('takes the count from the address first, and never more than the maximum', function() {
+        start('QuoteListCtrl', '/quotes?size=40');
+        expect(lastRequest().size).toBe(40);
+        scope.$destroy();
+        start('QuoteListCtrl', '/quotes?size=500');
+        expect(lastRequest().size).toBe(100);
+        scope.$destroy();
+        start('QuoteListCtrl', '/quotes?size=abc');
+        expect(lastRequest().size).toBe(25);
+      });
+
+      it('loads a number typed in, and refuses anything that is not a whole number from 1 to the maximum', function() {
+        start('QuoteListCtrl', '/quotes');
+        resolve(0, fiftyRows(25), { totalElements: 277 });
+        var before = requests.length;
+        [0, 2.5, 101, -3, null, ''].forEach(function(bad) {
+          scope.sizeForm.custom = bad;
+          scope.applyCustomSize();
+          expect(scope.sizeForm.error).toMatch(/whole number from 1 to 100/);
+        });
+        expect(requests.length).toBe(before);
+        scope.sizeForm.custom = 75;
+        scope.applyCustomSize();
+        timeout.flush();
+        expect(scope.sizeForm.error).toBe('');
+        expect(lastRequest().size).toBe(75);
+        expect(scope.pageSize).toBe(75);
+        expect(localStorage.getItem('omw-home-size')).toBe('75');
+      });
+
+      it('shows the refusal and loads a valid number through the rendered bar (it sits inside an ng-if)', function() {
+        start('QuoteListCtrl', '/quotes');
+        resolve(0, fiftyRows(25), { totalElements: 277, size: 25, totalPages: 12 });
+        var page = mount();
+        function submit(value) {
+          angular.element(page.querySelector('#home-size-custom')).val(value).triggerHandler('input');
+          root.$digest();
+          angular.element(page.querySelector('.qm-size-custom')).triggerHandler('submit');
+          root.$digest();
+        }
+        submit('500');
+        var note = page.querySelector('#size-bar-note');
+        expect(note.textContent).toMatch(/whole number from 1 to 100/);
+        expect(note.classList.contains('is-error')).toBe(true);
+        expect(page.querySelector('#home-size-custom').getAttribute('aria-invalid')).toBe('true');
+        expect(requests.length).toBe(1);
+        submit('60'); timeout.flush();
+        expect(lastRequest().size).toBe(60);
+        expect(page.querySelector('#size-bar-note').classList.contains('is-error')).toBe(false);
+        expect(page.querySelector('#home-size-custom').value).toBe('');
+      });
+
+      it('honours APP_CONFIG.homePageSize and homePageSizeMax', function() {
+        window.APP_CONFIG = angular.extend({}, window.APP_CONFIG, { homePageSize: 10, homePageSizeMax: 60 });
+        start('QuoteListCtrl', '/quotes');
+        expect(lastRequest().size).toBe(10);
+        expect(scope.sizeChoices).toEqual([10, 25, 50]);
+        expect(scope.setPageSize(61)).toBe(false);
+        expect(scope.setPageSize(60)).toBe(true);
+      });
+
+      it('offers Load more only after a full page with more behind it, in steps of 25 up to the maximum', function() {
+        start('QuoteListCtrl', '/quotes');
+        expect(scope.canLoadMore()).toBe(false);
+        resolve(0, fiftyRows(25), { totalElements: 277, size: 25, totalPages: 12 });
+        expect(scope.canLoadMore()).toBe(true);
+        expect(scope.moreStep()).toBe(25);
+        var page = mount();
+        angular.element(page.querySelector('#load-more')).triggerHandler('click');
+        root.$digest(); timeout.flush();
+        expect(lastRequest().size).toBe(50);
+        resolve(1, fiftyRows(50), { totalElements: 277, size: 50, totalPages: 6 });
+        scope.loadMore(); timeout.flush();
+        expect(lastRequest().size).toBe(75);
+        resolve(2, fiftyRows(75), { totalElements: 277, size: 75, totalPages: 4 });
+        scope.loadMore(); timeout.flush();
+        expect(lastRequest().size).toBe(100);
+        resolve(3, fiftyRows(100), { totalElements: 277, size: 100, totalPages: 3 });
+        expect(scope.canLoadMore()).toBe(false);
+      });
+
+      it('does not offer Load more when the backend has no more quotes', function() {
+        start('QuoteListCtrl', '/quotes');
+        resolve(0, fiftyRows(25), { totalElements: 25, size: 25, totalPages: 1 });
+        expect(scope.canLoadMore()).toBe(false);
+      });
+
+      it('leaves the Search page alone: no bar there, and its own size handling', function() {
+        start('QuoteListCtrl', '/search?size=40');
+        expect(scope.latestOnly).toBe(false);
+        expect(scope.setPageSize(50)).toBe(false);
+      });
     });
 
     it('shows no page controls and no "of N" count, though the server holds more quotes', function() {
