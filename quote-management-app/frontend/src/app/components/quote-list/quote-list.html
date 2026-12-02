@@ -30,7 +30,7 @@
                      ng-keydown="customKeydown($event)" ng-attr-aria-invalid="{{!!sizeForm.error}}" aria-describedby="size-pop-note">
               <button type="button" class="qm-bubble-go" ng-click="applyCustomSize()" aria-label="Load this many quotes"><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
             </div>
-            <p class="qm-size-note" id="size-pop-note" ng-class="{'is-error': sizeForm.error}" role="status">{{sizeForm.error || ('Up to ' + sizeMax + '. Remembered on this device.')}}</p>
+            <p class="qm-size-note" id="size-pop-note" ng-class="{'is-error': sizeForm.error}" role="status">{{sizeForm.error || ('Loads that many in one request, shown 25 to a page. Up to ' + sizeMax + '.')}}</p>
           </div>
           </div>
         </div>
@@ -150,7 +150,7 @@
                  ng-change="applyFilters()" aria-describedby="quote-date-feedback" ng-attr-aria-invalid="{{!!validationError}}">
         </div>
         <div class="col-12 col-lg-6 d-flex align-items-end">
-          <p class="small text-muted mb-2"><i class="bi bi-sort-down me-1" aria-hidden="true"></i>Newest first · {{pageSize}} quotes. Pick a suggestion or type a value exactly as QuoteData has it, then press Enter.</p>
+          <p class="small text-muted mb-2"><i class="bi bi-sort-down me-1" aria-hidden="true"></i>{{pageMode === 'home' ? 'Narrows the ' + pageSize + ' quotes already loaded, newest first; nothing is requested again.' : 'Newest first.'}} Pick a suggestion or type a value exactly as it appears, then press Enter.</p>
         </div>
       </div>
       </div></div>
@@ -172,14 +172,8 @@
 
   <div ng-class="{'qm-idle-hidden': !listEnabled || ((lookupOnly || requireTerm) && pageMode !== 'home' && !dataReady && !loading && !error)}">
     <quote-table rows="quotes" loading="loading" error="error" tracking-id="trackingId" ready="dataReady"
-               current-page="currentPage" total-pages="totalPages" total-elements="totalElements" page-size="pageSize"
+               current-page="currentPage" total-pages="totalPages" total-elements="totalElements" page-size="tablePageSize || pageSize"
                idle-message="{{lookupOnly ? 'Enter a quote request ID, external ID, or proposal ID to load a quote.' : requireTerm ? 'Enter something to search for.' : 'Fix the highlighted filters to see results.'}}"
-               on-page="goToPage(page)" on-retry="refresh()" latest-only="latestOnly"></quote-table>
-    <div class="qm-load-more" ng-if="canLoadMore()">
-      <button type="button" class="btn btn-outline-primary" id="load-more" ng-click="loadMore()">
-        <i class="bi bi-arrow-down-circle me-1" aria-hidden="true"></i>Load {{moreStep()}} more
-      </button>
-      <span class="small text-muted">Loads the {{pageSize + moreStep()}} newest</span>
-    </div>
+               on-page="goToPage(page)" on-retry="refresh()" latest-only="latestOnly && totalPages <= 1"></quote-table>
   </div>
 </div>
