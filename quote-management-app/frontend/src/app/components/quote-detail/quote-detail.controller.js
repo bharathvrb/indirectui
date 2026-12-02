@@ -1040,6 +1040,29 @@ angular.module('quoteManagement')
       // Customer tab: the profile card shows these two; every other field appears under its own label in the grid.
       var profileKeys = ['customerName', 'tradingName'];
       $scope.customerDetailFields = $scope.customerFields.filter(function(field) { return profileKeys.indexOf(field[0]) === -1; });
+      // Customer tab: only the fields QuoteData actually returned, in one flat set; an empty field is not shown.
+      $scope.customerFacts = function() {
+        return $scope.customerDetailFields.filter(function(field) { return $scope.canCopy($scope.customer[field[0]]); });
+      };
+      var FACT_ICONS = {
+        organizationType: 'bi-building', channelType: 'bi-diagram-2', customerType: 'bi-person-badge', customerSubType: 'bi-person-lines-fill',
+        industry: 'bi-briefcase', subIndustry: 'bi-briefcase', sic4: 'bi-hash', specialPopulation: 'bi-stars',
+        custDivisionId: 'bi-grid', custRegionId: 'bi-globe2', existingCustomerId: 'bi-fingerprint',
+        existingAgreementId: 'bi-file-earmark-text', amdocsCustomerId: 'bi-fingerprint'
+      };
+      $scope.factIcon = function(key) { return FACT_ICONS[key] || 'bi-dot'; };
+      $scope.isIdField = function(key) { return /id$/i.test(key) || key === 'sic4'; };
+      $scope.addressText = function() {
+        var a = $scope.customerAddress || {};
+        var street = [a.street1, a.street2].filter($scope.canCopy).join(', ');
+        var place = [[a.city, a.state].filter($scope.canCopy).join(', '), a.postCode].filter($scope.canCopy).join(' ');
+        return [street, place, a.country].filter(function(part) { return part && $scope.canCopy(part); }).join(', ');
+      };
+      // The colour bar on the left of a product: what the quote does to it.
+      $scope.actionClass = function(item) {
+        var action = String(item && item.action || '').toUpperCase();
+        return action === 'ADD' || action === 'NEW' ? 'act-add' : action === 'DELETE' ? 'act-delete' : /^(CHANGE|UPDATE|MODIFY|REPLACE)/.test(action) ? 'act-change' : '';
+      };
       $scope.customerInitial = function() {
         var name = $scope.displayValue($scope.customer.customerName);
         return /^[A-Za-z0-9]/.test(name) ? name.charAt(0).toUpperCase() : '•';

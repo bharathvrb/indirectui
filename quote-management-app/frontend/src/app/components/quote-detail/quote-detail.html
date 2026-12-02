@@ -156,24 +156,34 @@
 
   <div ng-if="activeTab === 'customer'" role="tabpanel" id="detail-panel-customer" aria-labelledby="detail-tab-customer">
     <section class="card mb-3 qm-section-card qm-profile" aria-label="Customer profile">
-      <span class="qm-profile-mark" aria-hidden="true">{{customerInitial()}}</span>
-      <div class="qm-profile-main">
-        <h3 class="qm-profile-name">{{displayValue(customer.customerName)}}</h3>
-        <p class="qm-profile-trading" ng-if="canCopy(customer.tradingName)"><span class="qm-lbl">Trading name</span> {{customer.tradingName}}</p>
-      </div>
-      <button class="btn btn-sm btn-outline-primary qm-profile-export" ng-click="exportCustomerCsv()" ng-disabled="!canExportCustomer()">
-        <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>Export CSV
-      </button>
-      <dl class="qm-kv-grid">
-        <div class="qm-kv" ng-repeat="field in customerDetailFields">
-          <dt>{{field[1]}}</dt>
-          <dd ng-class="{'is-empty': !canCopy(customer[field[0]])}">{{displayValue(customer[field[0]])}}</dd>
+      <div class="qm-profile-banner" aria-hidden="true"><span></span><span></span><span></span></div>
+      <div class="qm-profile-top">
+        <span class="qm-profile-mark" aria-hidden="true">{{customerInitial()}}</span>
+        <div class="qm-profile-main">
+          <h3 class="qm-profile-name">{{displayValue(customer.customerName)}}</h3>
+          <p class="qm-profile-trading" ng-if="canCopy(customer.tradingName)"><span class="qm-lbl">Trading name</span> {{customer.tradingName}}</p>
         </div>
-      </dl>
+        <button class="btn btn-sm btn-outline-primary qm-profile-export" ng-click="exportCustomerCsv()" ng-disabled="!canExportCustomer()">
+          <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i>Export CSV
+        </button>
+      </div>
+      <ul class="qm-facts" ng-if="customerFacts().length" aria-label="Customer details">
+        <li class="qm-fact" ng-repeat="field in customerFacts() track by field[0]">
+          <span class="qm-fact-icon" aria-hidden="true"><i class="bi" ng-class="factIcon(field[0])"></i></span>
+          <span class="qm-fact-text">
+            <span class="qm-fact-label">{{field[1]}}</span>
+            <span class="qm-fact-value" ng-class="{'is-id': isIdField(field[0])}">{{displayValue(customer[field[0]])}}</span>
+          </span>
+          <button type="button" class="qm-fact-copy" ng-if="isIdField(field[0])" ng-click="copyValue(customer[field[0]])" ng-attr-aria-label="Copy {{field[1]}}" title="Copy">
+            <i class="bi bi-copy" aria-hidden="true"></i>
+          </button>
+        </li>
+      </ul>
+      <p class="qm-empty-inline" ng-if="!customerFacts().length">No further customer details were returned.</p>
     </section>
 
     <section class="card mb-3 qm-section-card qm-address" aria-label="Address">
-      <span class="qm-address-pin" aria-hidden="true"><i class="bi bi-geo-alt-fill"></i></span>
+      <div class="qm-map" aria-hidden="true"><span class="qm-map-pin"><i class="bi bi-geo-alt-fill"></i></span></div>
       <div class="qm-address-text">
         <h3 class="qm-card-title">Address</h3>
         <p class="qm-address-line">{{displayValue(customerAddress.street1)}}<span ng-if="customerAddress.street2">, {{customerAddress.street2}}</span></p>
@@ -181,11 +191,14 @@
           <span ng-if="customerAddress.city">{{customerAddress.city}}</span><span ng-if="customerAddress.state">, {{customerAddress.state}}</span>
           <span ng-if="customerAddress.postCode"> {{customerAddress.postCode}}</span><span ng-if="customerAddress.country"> · {{customerAddress.country}}</span>
         </p>
+        <ul class="qm-tags qm-address-geo" ng-if="canCopy(customerAddress.latitude) || canCopy(customerAddress.longitude)">
+          <li><b>Latitude</b>{{displayValue(customerAddress.latitude)}}</li>
+          <li><b>Longitude</b>{{displayValue(customerAddress.longitude)}}</li>
+        </ul>
       </div>
-      <ul class="qm-tags qm-address-geo" ng-if="canCopy(customerAddress.latitude) || canCopy(customerAddress.longitude)">
-        <li><b>Latitude</b>{{displayValue(customerAddress.latitude)}}</li>
-        <li><b>Longitude</b>{{displayValue(customerAddress.longitude)}}</li>
-      </ul>
+      <button type="button" class="btn btn-sm btn-outline-primary qm-address-copy" ng-if="addressText()" ng-click="copyValue(addressText())">
+        <i class="bi bi-clipboard me-1" aria-hidden="true"></i>Copy address
+      </button>
     </section>
 
     <section aria-label="Contacts">
@@ -264,7 +277,7 @@
       <div class="qm-product-list">
         <div class="qm-empty-inline" ng-if="site.visibleItems.length === 0">Products: No records found</div>
         <article class="qm-product" ng-repeat="item in site.visibleItems track by item._key" id="{{item._key}}" tabindex="-1"
-                 ng-class="{'is-focus': focusItemId === item.itemId, 'is-removed': isRemoved(item), 'is-child': item._depth > 0}"
+                 ng-class="[actionClass(item), {'is-focus': focusItemId === item.itemId, 'is-removed': isRemoved(item), 'is-child': item._depth > 0}]"
                  ng-style="{'margin-left': (item._depth * 28) + 'px'}">
           <div class="qm-product-head">
             <button class="qm-tree-toggle" ng-if="item._hasChildren" ng-click="toggleItem(site, item)" aria-expanded="{{item._expanded}}"
