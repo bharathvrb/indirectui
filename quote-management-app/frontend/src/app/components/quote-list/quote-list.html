@@ -127,7 +127,7 @@
                  ng-change="applyFilters()" aria-describedby="quote-date-feedback" ng-attr-aria-invalid="{{!!validationError}}">
         </div>
         <div class="col-12 col-lg-6 d-flex align-items-end">
-          <p class="small text-muted mb-2"><i class="bi bi-sort-down me-1" aria-hidden="true"></i>Newest first · 25 quotes. Pick a suggestion or type a value exactly as QuoteData has it, then press Enter.</p>
+          <p class="small text-muted mb-2"><i class="bi bi-sort-down me-1" aria-hidden="true"></i>Newest first · {{pageSize}} quotes. Pick a suggestion or type a value exactly as QuoteData has it, then press Enter.</p>
         </div>
       </div>
       </div></div>
@@ -147,11 +147,34 @@
   </div>
   </form>
 
+  <div class="qm-size-bar" ng-if="latestOnly && listEnabled" role="group" aria-labelledby="size-bar-label">
+    <span class="qm-size-label" id="size-bar-label"><i class="bi bi-collection" aria-hidden="true"></i>Quotes to load</span>
+    <div class="qm-size-seg" role="group" aria-label="Preset counts">
+      <button type="button" ng-repeat="n in sizeChoices track by n" ng-class="{'is-active': pageSize === n}" aria-pressed="{{pageSize === n}}"
+              ng-click="setPageSize(n)">{{n}}</button>
+    </div>
+    <form class="qm-size-custom" ng-class="{'is-active': !isPresetSize()}" ng-submit="applyCustomSize()" novalidate>
+      <label for="home-size-custom" class="visually-hidden">Custom number of quotes, 1 to {{sizeMax}}</label>
+      <input id="home-size-custom" type="number" inputmode="numeric" min="1" max="{{sizeMax}}" step="1" autocomplete="off"
+             placeholder="{{isPresetSize() ? 'Custom' : pageSize}}" ng-model="sizeForm.custom" ng-change="sizeForm.error = ''"
+             ng-attr-aria-invalid="{{!!sizeForm.error}}" aria-describedby="size-bar-note">
+      <button type="submit" class="btn btn-sm btn-primary">Load</button>
+    </form>
+    <span class="qm-size-note" id="size-bar-note" ng-class="{'is-error': sizeForm.error}" role="status">
+      {{sizeForm.error || ('Newest first, up to ' + sizeMax + '. Your choice is remembered.')}}
+    </span>
+  </div>
   <div ng-class="{'qm-idle-hidden': !listEnabled || ((lookupOnly || requireTerm) && pageMode !== 'home' && !dataReady && !loading && !error)}">
     <quote-table rows="quotes" loading="loading" error="error" tracking-id="trackingId" ready="dataReady"
                current-page="currentPage" total-pages="totalPages" total-elements="totalElements" page-size="pageSize"
                idle-message="{{lookupOnly ? 'Enter a quote request ID, external ID, or proposal ID to load a quote.' : requireTerm ? 'Enter something to search for.' : 'Fix the highlighted filters to see results.'}}"
                on-page="goToPage(page)" on-retry="refresh()" latest-only="latestOnly"></quote-table>
+    <div class="qm-load-more" ng-if="canLoadMore()">
+      <button type="button" class="btn btn-outline-primary" id="load-more" ng-click="loadMore()">
+        <i class="bi bi-arrow-down-circle me-1" aria-hidden="true"></i>Load {{moreStep()}} more
+      </button>
+      <span class="small text-muted">Loads the {{pageSize + moreStep()}} newest</span>
+    </div>
   </div>
   <div class="recovery-dialog-backdrop" ng-if="tour.open" ng-click="closeTour()">
     <section id="tour-dialog" class="recovery-dialog qm-tour-dialog" role="dialog" aria-modal="true" aria-labelledby="tour-title"
@@ -160,7 +183,7 @@
         <i class="bi bi-play-circle-fill" aria-hidden="true"></i>
         <div>
           <h2 id="tour-title">Quote Management tour</h2>
-          <p class="small text-muted mb-0">About 90 seconds: signing in, Home, opening a quote and Search.</p>
+          <p class="small text-muted mb-0">About two and a half minutes: signing in, Home, opening a quote, Mark completed, every tab, Search and Support tickets.</p>
         </div>
       </div>
       <div class="qm-dialog-body">

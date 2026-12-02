@@ -44,9 +44,30 @@ angular.module('quoteManagement')
       if ($scope.pageMode === 'home') $scope.lookupOnly = false;
       // Search never lists without something to look for. Home can be switched off with defaultListEnabled: false.
       $scope.requireTerm = $scope.pageMode === 'search';
-      // Home shows only the newest 25 quotes: one request, no further pages. Reloading or pressing Refresh asks the backend again.
+      // Home shows only the newest quotes: one request, no further pages. Reloading or pressing Refresh asks the backend again.
+      // How many is the person's choice: 25 to start with (APP_CONFIG.homePageSize), any whole number up to
+      // APP_CONFIG.homePageSizeMax, remembered in this browser. ?size= in the address wins, so a link keeps its count.
       $scope.latestOnly = $scope.pageMode === 'home';
-      var HOME_PAGE_SIZE = 25;
+      var appConfig = window.APP_CONFIG || {};
+      var HOME_SIZE_MAX = view.integer(appConfig.homePageSizeMax, 100, 1);
+      var HOME_PAGE_SIZE = Math.min(HOME_SIZE_MAX, view.integer(appConfig.homePageSize, 25, 1));
+      var HOME_SIZE_KEY = 'omw-home-size';
+      var LOAD_MORE_STEP = 25;
+      $scope.sizeMax = HOME_SIZE_MAX;
+      $scope.sizeChoices = [10, 25, 50, 100].filter(function(n) { return n <= HOME_SIZE_MAX; });
+      // One object, so the bar (inside an ng-if, a child scope) and this controller always share the same fields.
+      $scope.sizeForm = { custom: null, error: '' };
+      function clampSize(value, fallback) {
+        var n = view.integer(value, null, 1);
+        return n === null ? fallback : Math.min(HOME_SIZE_MAX, n);
+      }
+      function storedSize() {
+        try { return clampSize(window.localStorage.getItem(HOME_SIZE_KEY), HOME_PAGE_SIZE); } catch (error) { return HOME_PAGE_SIZE; }
+      }
+      function rememberSize(n) {
+        try { window.localStorage.setItem(HOME_SIZE_KEY, String(n)); } catch (error) { /* storage unavailable */ }
+      }
+      function homeSize(fromAddress) { return clampSize(fromAddress, storedSize()); }
       $scope.listEnabled = !($scope.pageMode === 'home' && window.APP_CONFIG && window.APP_CONFIG.defaultListEnabled === false);
       // What each Search type is called, and what the field says while it is chosen.
       var typeLabels = { quoteRequestId: 'quote request ID', externalId: 'external ID', proposalId: 'proposal ID', text: 'search text' };
@@ -224,7 +245,7 @@ angular.module('quoteManagement')
       function readQuery() {
         var query = $location.search();
         $scope.currentPage = $scope.latestOnly ? 0 : view.integer(query.page, 0);
-        $scope.pageSize = $scope.latestOnly ? HOME_PAGE_SIZE : view.integer(query.size, 25, 1);
+        $scope.pageSize = $scope.latestOnly ? homeSize(query.size) : view.integer(query.size, 25, 1);
         $scope.searchTerm = view.text(query.search);
         $scope.searchBy = searchTypes.indexOf(query.searchBy) !== -1 ? query.searchBy : '';
         $scope.filters = {
@@ -248,7 +269,7 @@ angular.module('quoteManagement')
 
       function locationQuery() {
         var source = $location.search();
-        var query = $scope.latestOnly ? { page: 0, size: HOME_PAGE_SIZE } : { page: view.integer(source.page, 0), size: view.integer(source.size, 25, 1) };
+        var query = $scope.latestOnly ? { page: 0, size: homeSize(source.size) } : { page: view.integer(source.page, 0), size: view.integer(source.size, 25, 1) };
         if (searchTypes.indexOf(source.searchBy) !== -1) query.searchBy = source.searchBy;
         ['search'].concat(filterKeys).forEach(function(key) {
           if (view.text(source[key])) query[key] = view.text(source[key]);
@@ -317,6 +338,36 @@ angular.module('quoteManagement')
         $location.search(query);
         request(query);
       }
+
+      // How many quotes Home loads: a preset, a number typed in, or "load more". Asks the backend again for page 0.
+      $scope.setPageSize = function(value) {
+        var n = view.integer(value, null, 1);
+        if (!$scope.latestOnly || n === null || n > HOME_SIZE_MAX) {
+          $scope.sizeForm.error = 'Enter a whole number from 1 to ' + HOME_SIZE_MAX + '.';
+          return false;
+        }
+        $scope.sizeForm.error = '';
+        $scope.sizeForm.custom = null;
+        rememberSize(n);
+        if (n === $scope.pageSize) return true;
+        $scope.pageSize = n;
+        $scope.applyFilters();
+        return true;
+      };
+      $scope.applyCustomSize = function() {
+        var raw = $scope.sizeForm.custom;
+        if (raw === null || raw === undefined || raw === '') { $scope.sizeForm.error = 'Enter a whole number from 1 to ' + HOME_SIZE_MAX + '.'; return; }
+        if (!Number.isInteger(Number(raw))) { $scope.sizeForm.error = 'Enter a whole number from 1 to ' + HOME_SIZE_MAX + '.'; return; }
+        $scope.setPageSize(Number(raw));
+      };
+      $scope.isPresetSize = function() { return $scope.sizeChoices.indexOf($scope.pageSize) !== -1; };
+      $scope.moreStep = function() { return Math.min(LOAD_MORE_STEP, HOME_SIZE_MAX - $scope.pageSize); };
+      // Offered only while the last answer filled the page, so there is probably more behind it.
+      $scope.canLoadMore = function() {
+        return $scope.latestOnly && $scope.dataReady && !$scope.loading && !$scope.error && $scope.moreStep() > 0 &&
+          ($scope.quotes || []).length >= $scope.pageSize && ($scope.totalElements === null || $scope.totalElements === undefined || $scope.totalElements > $scope.quotes.length);
+      };
+      $scope.loadMore = function() { if ($scope.canLoadMore()) $scope.setPageSize($scope.pageSize + $scope.moreStep()); };
 
       $scope.applyFilters = function() {
         $scope.currentPage = 0;
