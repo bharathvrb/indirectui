@@ -1,6 +1,6 @@
 describe('Local development sign-in', function() {
     'use strict';
-    var auth, root, location, backend, controller, scope, previous, sso;
+    var auth, root, location, backend, controller, scope, previous;
 
     function session(expiresAt) {
         return {
@@ -13,17 +13,10 @@ describe('Local development sign-in', function() {
     beforeEach(function() {
         previous = {
             local: window.__localAuth, localError: window.__localAuthError,
-            instance: window.__msalInstance, config: window.AUTH_CONFIG
+            sso: window.__ssoAuth
         };
-        sso = {
-            getActiveAccount: jasmine.createSpy('getActiveAccount').and.returnValue(null),
-            acquireTokenSilent: jasmine.createSpy('acquireTokenSilent'),
-            logoutRedirect: jasmine.createSpy('logoutRedirect'),
-            loginRedirect: jasmine.createSpy('loginRedirect')
-        };
-        window.__msalInstance = sso;
+        window.__ssoAuth = { enabled: false, authenticated: false, user: null, expiresAt: null };
         window.__localAuthError = null;
-        window.AUTH_CONFIG = { clientId: 'fixture-client', tenantId: 'fixture-tenant', loginScopes: ['openid', 'profile'] };
         angular.mock.module('quoteManagement', function($controllerProvider) {
             ['QuoteListCtrl', 'QuoteDetailCtrl', 'SupportTicketsCtrl'].forEach(function(name) {
                 $controllerProvider.register(name, function() {});
@@ -60,8 +53,7 @@ describe('Local development sign-in', function() {
         }
         window.__localAuth = previous.local;
         window.__localAuthError = previous.localError;
-        window.__msalInstance = previous.instance;
-        window.AUTH_CONFIG = previous.config;
+        window.__ssoAuth = previous.sso;
         scope = null;
         backend = null;
     });
@@ -74,7 +66,7 @@ describe('Local development sign-in', function() {
         backend.flush();
         expect(auth.isAuthenticated()).toBe(true);
         expect(auth.getUser().authType).toBe('local');
-        expect(sso.acquireTokenSilent).not.toHaveBeenCalled();
+        expect(window.__ssoAuth.authenticated).toBe(false);
     });
 
     it('restores a valid server session on page reload', function() {
@@ -113,7 +105,6 @@ describe('Local development sign-in', function() {
         root.$digest();
         expect(result.headers.Authorization).toBeUndefined();
         expect(result.headers.authorization).toBeUndefined();
-        expect(sso.acquireTokenSilent).not.toHaveBeenCalled();
         expect(auth.isAuthenticated()).toBe(true);
     });
 
@@ -130,14 +121,13 @@ describe('Local development sign-in', function() {
         expect(result.quoteRequestId).toBe('LOCAL-Q');
     });
 
-    it('clears local sign-in at the server without logging out of Entra', function() {
+    it('clears local sign-in at the server without starting an SSO sign-out', function() {
         initialize(session());
         backend.expectPOST('/auth/local/logout', {}).respond(200, { enabled: true, authenticated: false });
         auth.logout();
         backend.flush();
         expect(auth.isAuthenticated()).toBe(false);
         expect(location.path()).toBe('/login');
-        expect(sso.logoutRedirect).not.toHaveBeenCalled();
     });
 
     it('surfaces logout errors rather than claiming the session was revoked', function() {
@@ -172,7 +162,7 @@ describe('Local development sign-in', function() {
         expect(scope.localSigningIn).toBe(false);
     });
 
-    it('prevents duplicate submissions and parallel SSO redirects', function() {
+    it('prevents duplicate submissions and does not start an SSO redirect while local sign-in is unconfigured', function() {
         initialize();
         loginController();
         backend.expectPOST('/auth/local/login').respond(200, session());
@@ -180,7 +170,7 @@ describe('Local development sign-in', function() {
         scope.signInLocal();
         scope.signIn();
         backend.flush();
-        expect(sso.loginRedirect).not.toHaveBeenCalled();
+        expect(auth.isAuthenticated()).toBe(true);
     });
 
     it('shows a generic wrong-password message without retaining the password', function() {

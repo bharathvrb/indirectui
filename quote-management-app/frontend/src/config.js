@@ -15,16 +15,6 @@ window.APP_CONFIG = Object.assign({
     features: { retryEnabled: false }
 }, window.APP_CONFIG || {});
 
-window.AUTH_CONFIG = Object.assign({
-    // Masked in Git on purpose. Put the real app (client) ID and tenant ID in dist/config.js on the server, or in a
-    // local copy of this file that you do not commit. While they are ****, SSO shows as not configured.
-    clientId: '****',
-    tenantId: '****',
-    loginScopes: ['openid', 'profile', 'email', 'User.Read'],
-    loginPrompt: 'select_account',
-    redirectUri: window.location.origin + '/'
-}, window.AUTH_CONFIG || {});
-
 // Case links can use clean paths; the existing AngularJS router uses hash URLs.
 if (/^\/(?:quotes(?:\/[^/]+)?|search|support-tickets|login)\/?$/.test(window.location.pathname)) {
     window.history.replaceState(null, '', '/#!' + window.location.pathname.replace(/\/$/, '') + window.location.search);
