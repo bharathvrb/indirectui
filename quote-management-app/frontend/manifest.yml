@@ -3,7 +3,7 @@
 #   cf push                      uses this file
 #   cf set-env ... / cf restage  for the secrets listed in CF_DEPLOY.md (never put them here)
 applications:
-  - name: omw-quote-management-ui
+  - name: cb-quote-management
     memory: 512M
     disk_quota: 1G
     instances: 1                # sign-in sessions are kept in memory, so keep one instance (see CF_DEPLOY.md)
@@ -19,13 +19,19 @@ applications:
       # The build needs the dev dependencies (gulp).
       NPM_CONFIG_PRODUCTION: "false"
       NPM_CONFIG_INCLUDE: dev
-      # Public settings only. Secrets and account/app IDs (QUOTEDATA_CLIENT_ID, SSO_CLIENT_ID, SSO_TENANT_ID) are
-      # kept out of Git: set them with `cf set-env` (see CF_DEPLOY.md).
-      QUOTEDATA_SCOPE: orion:orion-dev
+      # Public settings only. Secrets are set with `cf set-env`.
+      QUOTEDATA_CLIENT_ID: <clinetId>
+      QUOTEDATA_SCOPE: <scope>
       QUOTEDATA_TOKEN_URL: https://sat-ci.codebig2.net/v2/ws/token.oauth2
-      QUOTEDATA_BASE_URL: https://quotedata-flx.as-g8.cf.comcast.net/quotedata/v1
+      QUOTEDATA_BASE_URL: https://quotedata-test-flx.as-g8.cf.comcast.net/quotedata/v1
       QUOTEDATA_RETRY_ENABLED: "false"
+      AZURE_CLIENT_ID: <clientID>
+      AZURE_TENANT_ID: <tenantId>
+      AZURE_CLIENT_SECRET: <secret>
       # Count sign-in attempts per real client (the router appends the client address).
       QM_TRUST_PROXY: "true"
       # QM_PUBLIC_ORIGIN is taken from the app's route automatically. Set it only for a custom domain:
       # QM_PUBLIC_ORIGIN: https://quotes.example.com
+      QUOTEDATA_CLIENT_SECRET: <secret>
+      LOCAL_LOGIN_USERNAME: <username>
+      LOCAL_LOGIN_PASSWORD: <password>

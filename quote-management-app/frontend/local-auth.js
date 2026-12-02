@@ -368,3 +368,4 @@ function createLocalAuth(options = {}) {
 module.exports = createLocalAuth;
 module.exports.isLocalRequest = isLocalRequest;
 module.exports.publicOrigin = publicOrigin;
+module.exports.isSecure = isSecure;

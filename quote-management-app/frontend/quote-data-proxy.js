@@ -4,7 +4,6 @@ const crypto = require('node:crypto');
 const http = require('node:http');
 const https = require('node:https');
 const { isLocalRequest } = require('./local-auth');
-const createSsoIdentity = require('./sso-identity');
 
 const TOKEN_URL = 'https://sat-ci.codebig2.net/v2/ws/token.oauth2';
 const BASE_URL = 'https://quotedata-flx.as-g8.cf.comcast.net/quotedata/v1';
@@ -385,29 +384,17 @@ function createQuoteDataProxy(options = {}) {
     const tokens = config ? createTokenProvider(config, options) : null;
     const getUser = options.getUser || (() => null);
     const retryEnabled = (options.environment || process.env).QUOTEDATA_RETRY_ENABLED === 'true';
-    const verifyIdentity = createSsoIdentity({
-        environment: options.environment, now: options.now, jwks: options.jwks
-    });
 
     async function handle(req, res, trackingId, signal) {
         const route = routeFor(req, retryEnabled);
         if (!isLocalRequest(req)) {
             throw failure(403, 'REQUEST_FORBIDDEN', 'Only same-origin loopback requests are allowed.');
         }
-        let identity = Promise.resolve();
         if (!getUser(req)) {
-            const authorization = req.headers.authorization || '';
-            const match = /^Bearer ([A-Za-z0-9._~-]+)$/i.exec(authorization);
-            if (!match || authorization.length > 16384) {
-                throw failure(401, 'SIGN_IN_REQUIRED', 'Sign in to access QuoteData.');
-            }
-            identity = verifyIdentity(match[1]);
+            throw failure(401, 'SIGN_IN_REQUIRED', 'Sign in to access QuoteData.');
         }
-        // Union starts streaming after dispatch, so attach bounded body readers before awaiting SSO.
-        const [, body] = await Promise.all([
-            identity,
-            route.kind === 'complete' ? readCompletion(req, signal, options.bodyTimeoutMs || 10000, route.id) : undefined
-        ]);
+        const body = route.kind === 'complete' ?
+            await readCompletion(req, signal, options.bodyTimeoutMs || 10000, route.id) : undefined;
         if (signal.aborted) {
             return;
         }

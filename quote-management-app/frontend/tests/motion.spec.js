@@ -11,11 +11,10 @@ describe('Motion helpers', function() {
     var previous, root, backend, quoteService;
 
     beforeEach(function() {
-      previous = { local: window.__localAuth, error: window.__localAuthError, instance: window.__msalInstance, config: window.AUTH_CONFIG };
-      window.__msalInstance = { getActiveAccount: function() { return null; }, acquireTokenSilent: jasmine.createSpy('t'), loginRedirect: function() {}, logoutRedirect: function() {} };
+      previous = { local: window.__localAuth, error: window.__localAuthError, sso: window.__ssoAuth };
+      window.__ssoAuth = { enabled: false, authenticated: false, user: null, expiresAt: null };
       window.__localAuthError = null;
       window.__localAuth = { enabled: true, authenticated: true, user: { name: 'Fixture', username: 'fixture', authType: 'local' }, expiresAt: Date.now() + 3600000 };
-      window.AUTH_CONFIG = { clientId: 'c', tenantId: 't', loginScopes: ['openid'] };
       angular.mock.module('quoteManagement', function($controllerProvider) {
         ['QuoteListCtrl', 'QuoteDetailCtrl', 'SupportTicketsCtrl'].forEach(function(name) { $controllerProvider.register(name, function() {}); });
       });
@@ -26,7 +25,7 @@ describe('Motion helpers', function() {
 
     afterEach(function() {
       window.__localAuth = previous.local; window.__localAuthError = previous.error;
-      window.__msalInstance = previous.instance; window.AUTH_CONFIG = previous.config;
+      window.__ssoAuth = previous.sso;
     });
 
     it('starts at zero, counts requests in flight and returns to zero on success or failure', function() {

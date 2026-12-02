@@ -7,7 +7,7 @@ installs the dependencies, `npm start` builds the UI and runs `server.js`, and t
 
 | File | Purpose |
 | --- | --- |
-| `manifest.yml` | App name `omw-quote-management-ui`, 512 MB, 1 GB disk, 1 instance, `nodejs_buildpack` on `cflinuxfs4`, HTTP health check on `/health`, and the public settings (QuoteData URLs, scope, client ID, SSO IDs). **No secrets.** |
+| `manifest.yml` | App name `omw-quote-management-ui`, 512 MB, 1 GB disk, 1 instance, `nodejs_buildpack` on `cflinuxfs4`, HTTP health check on `/health`, and the public settings (QuoteData URLs, scope, and the Azure AD client/tenant IDs). **No secrets.** |
 | `.cfignore` | Keeps `node_modules`, `dist`, tests and **`server.properties`** out of the upload (the platform builds the app, and local secrets must never be uploaded). |
 | `server.js` | Uses the platform's `PORT` and `0.0.0.0`, answers `/health`, and takes its public address from the app's route. |
 
@@ -24,14 +24,13 @@ Set the secrets (they are not in the manifest) and start:
 ```bash
 cf set-env omw-quote-management-ui QUOTEDATA_CLIENT_ID '<client id from the requirement document>'
 cf set-env omw-quote-management-ui QUOTEDATA_CLIENT_SECRET '<client secret from the requirement document>'
-cf set-env omw-quote-management-ui SSO_CLIENT_ID '<app (client) ID>'
-cf set-env omw-quote-management-ui SSO_TENANT_ID '<tenant ID>'
+cf set-env omw-quote-management-ui AZURE_CLIENT_SECRET '<client secret from the Entra app registration>'
 cf set-env omw-quote-management-ui LOCAL_LOGIN_USERNAME '<username>'
 cf set-env omw-quote-management-ui LOCAL_LOGIN_PASSWORD '<password>'
 cf start omw-quote-management-ui
 ```
 
-Without the client secret every QuoteData call answers `503 SERVICE_AUTH_NOT_CONFIGURED`. Local sign-in stays off until both the username and password are set (SSO still works).
+Without the client secret every QuoteData call answers `503 SERVICE_AUTH_NOT_CONFIGURED`. Local sign-in stays off until both the username and password are set. Without `AZURE_CLIENT_SECRET`, SSO sign-in fails loudly in the logs (see Troubleshooting) and only local sign-in works.
 Later changes to a secret: `cf set-env ...` then `cf restage omw-quote-management-ui`.
 
 Find the address and open it:
@@ -42,7 +41,7 @@ cf app omw-quote-management-ui     # shows the route
 
 ## After the first deploy
 
-1. **Register the SSO redirect URI.** Add `https://<route>/` as a single-page-application redirect URI on the Entra app registration used by `AUTH_CONFIG.clientId` in `src/config.js`. Until then SSO shows `AADSTS50011`; local sign-in works.
+1. **Register the SSO redirect URI.** Add `https://<route>/` (the bare origin, no path) as a **web** platform redirect URI on the Entra app registration whose ID is `AZURE_CLIENT_ID` (set on the server — see Settings below). Until then SSO shows an Entra sign-in error; local sign-in works.
 2. **Check the health endpoint:** `curl https://<route>/health` returns `{"status":"ok"}`.
 3. **Sign in** with the local username and password, then look up a quote.
 
@@ -68,9 +67,11 @@ cf app omw-quote-management-ui     # shows the route
 | `QUOTEDATA_CLIENT_SECRET` | `cf set-env` | Secret. |
 | `LOCAL_LOGIN_USERNAME`, `LOCAL_LOGIN_PASSWORD` | `cf set-env` | Secret; both or neither. |
 | `QUOTEDATA_RETRY_ENABLED` | `manifest.yml` | `"false"` until the retry endpoint exists. Also set `features.retryEnabled: true` in `src/config.js`, then push again. |
-| `SSO_CLIENT_ID`, `SSO_TENANT_ID` | `cf set-env` | Kept out of Git. Must match `AUTH_CONFIG` in `dist/config.js`, where the same two IDs are set on the server (`src/config.js` holds `****`). |
+| `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` | `manifest.yml` | Public Entra app/tenant IDs for the server-side SSO authorization-code flow (`sso-auth.js`). Not secret. |
+| `AZURE_CLIENT_SECRET` | `cf set-env` | Secret. Without it SSO sign-in fails (the server logs this loudly at startup). |
+| `AZURE_REDIRECT_URI` | `cf set-env` (optional) | Only for a custom domain; otherwise derived from the app's route, same as `QM_PUBLIC_ORIGIN`. |
 | `QM_PUBLIC_ORIGIN` | `cf set-env` (optional) | Only for a custom domain or several routes. |
-| `src/config.js` | repository | Browser settings; changing it needs a new `cf push`. |
+| `src/config.js` | repository | Browser-only display settings (no auth client IDs or secrets); changing it needs a new `cf push`. |
 
 ## Limits to know about
 
@@ -88,6 +89,7 @@ cf app omw-quote-management-ui     # shows the route
 | `503 SERVICE_AUTH_NOT_CONFIGURED` | `QUOTEDATA_CLIENT_SECRET` is not set. |
 | `502 SERVICE_TOKEN_FAILED` | Wrong secret or scope, or the token host is not reachable from the platform. |
 | `Local sign-in is off` in the log | `LOCAL_LOGIN_USERNAME` and `LOCAL_LOGIN_PASSWORD` are not both set. |
+| `AZURE_CLIENT_SECRET is not set or still has a placeholder value` in the log, SSO button fails | Set the real secret with `cf set-env omw-quote-management-ui AZURE_CLIENT_SECRET '<secret>'` then `cf restage`. |
 | Everyone gets "Too many sign-in attempts" | `QM_TRUST_PROXY` is not `"true"`, so all users share the router's address. |
 
 Useful commands: `cf app omw-quote-management-ui`, `cf events omw-quote-management-ui`, `cf ssh omw-quote-management-ui`, `cf restart omw-quote-management-ui`.
