@@ -13,7 +13,7 @@ AngularJS + Bootstrap workspace for OMW indirect quote requests, served by a Nod
 | `npm run test:server` | Node tests for the server, login, proxy, properties loader and page routing (synthetic data; no network calls). |
 | `npm run test:coverage` | Both suites with coverage: HTML report in `coverage/ui/html`, server summary in the console. |
 
-Always serve `dist/`, not `src/`: vendor libraries (Angular, Bootstrap, icons, MSAL) are copied into `dist/vendor` at build time. `server.js` serves `dist/` itself (`static-files.js`); there is no separate web server dependency.
+Always serve `dist/`, not `src/`: vendor libraries (Angular, Bootstrap, icons) are copied into `dist/vendor` at build time. `server.js` serves `dist/` itself (`static-files.js`); there is no separate web server dependency.
 
 ## Server settings (`server.properties`)
 
@@ -26,7 +26,9 @@ Always serve `dist/`, not `src/`: vendor libraries (Angular, Bootstrap, icons, M
 | `QUOTEDATA_BASE_URL` | QuoteData base including `/quotedata/v1`. Default `https://quotedata-flx.as-g8.cf.comcast.net/quotedata/v1`. |
 | `QUOTEDATA_RETRY_ENABLED` | `true` forwards quote retries to QuoteData (see Quote retry and Mark completed). Anything else answers `501 RETRY_NOT_AVAILABLE`. |
 | `QUOTEDATA_ALLOW_HTTP` | Set `true` only if the QuoteData host serves plain HTTP; then use an `http://` base URL. The token URL stays HTTPS-only. |
-| `SSO_CLIENT_ID`, `SSO_TENANT_ID` | Used to verify SSO users' ID tokens. Must match `AUTH_CONFIG` in `src/config.js`. Without them SSO users get `503 SSO_AUTH_NOT_CONFIGURED`. |
+| `AZURE_CLIENT_ID`, `AZURE_TENANT_ID` | Entra ID app registration used for SSO sign-in (public, non-secret identifiers; also set in `manifest.yml` for Cloud Foundry). |
+| `AZURE_CLIENT_SECRET` | Confidential-client secret for the same app registration. Required for SSO; never put it in `manifest.yml`, set it with `cf set-env` or a local, `.gitignore`d `server.properties`. Without a valid secret (and `AZURE_CLIENT_ID`/`AZURE_TENANT_ID`) SSO sign-in is disabled and `/auth/sso/session` reports `enabled: false`. |
+| `AZURE_REDIRECT_URI` | Optional override of the Azure AD redirect URI (bare origin root, e.g. `https://quotes.example.com/`). Defaults to the platform/public origin or the request's own host. |
 | `LOCAL_LOGIN_USERNAME`, `LOCAL_LOGIN_PASSWORD` | Username/password sign-in, available in every environment including `NODE_ENV=production` (set both, or neither to turn it off). |
 | `QM_HOST`, `QM_PORT` | Listening address, default `127.0.0.1` and `8081`. Use `0.0.0.0` to accept other machines. |
 | `QM_PUBLIC_ORIGIN` | The address users open, e.g. `https://quotes.example.com` (scheme, host and optional port; no path). Required for browsers on other machines; requests must come from this origin, and an `https` origin makes cookies Secure. |
@@ -47,7 +49,6 @@ Restart the server after changing settings.
 | `APP_CONFIG.access.enabled`, `permissionsUrl`, `requestRoleUrl` | `false` (default): every signed-in user sees every screen and button, as before. `true`: the UI reads the permissions and shows only what is allowed (see Access, permissions and Dynamics launch). `requestRoleUrl` is an optional https link on the "no role" screen. |
 | `APP_CONFIG.embed.enabled`, `dynamicsOrigins`, `sourceSystem`, `initializeUrl`, `handshakeTimeoutMs` | `false` (default): no Dynamics launch. `true`: a page framed by Dynamics runs the `postMessage` handshake and opens one quote. Needs exact Dynamics origins and the Initialize address. |
 | `APP_CONFIG.signIn.newWindowUrl` | Address opened by "Continue sign-in in a new window" when framed. Blank: this site's sign-in page. https or same-origin only. |
-| `AUTH_CONFIG.clientId`, `tenantId`, `loginScopes`, `loginPrompt`, `redirectUri` | Entra ID (MSAL) sign-in. Currently the ONP UI LOWER - INT registration; its SPA redirect URIs must include `http://127.0.0.1:8081/`. |
 
 `config.js` is public: never put secrets in it.
 
@@ -94,7 +95,7 @@ The server forwards it as `PATCH {QUOTEDATA_BASE_URL}/quote/{quoteRequestId}`. Q
 
 ## Sign-in
 
-- **SSO:** MSAL authorization code + PKCE. The browser sends its SSO **ID token** to the local server, which verifies signature, issuer, tenant, audience and expiry. That token is never forwarded to QuoteData.
+- **SSO:** server-side confidential-client authorization-code flow against Entra ID. `GET /auth/sso/login` redirects the browser to Microsoft; after sign-in the server exchanges the code for tokens itself (`AZURE_CLIENT_SECRET` never reaches the browser), validates the `id_token`, and starts the same kind of HttpOnly, SameSite=Strict session cookie as local sign-in. No token of any kind is ever sent from the browser to the QuoteData proxy; `getUser(req)` reads the cookie session server-side.
 - **Username and password:** from `server.properties`, giving a one-hour HttpOnly, SameSite=Strict session cookie. Works in development and production, on this machine and (with `QM_PUBLIC_ORIGIN`) from other machines. Five failed attempts per client address in five minutes are blocked for a while; behind a reverse proxy every user shares the proxy's address for this limit.
 - Opening a case link such as `/quotes/<quoteRequestId>` without a session goes to sign-in and returns to the same quote afterwards.
 
@@ -143,7 +144,7 @@ A person who may not list quotes but may view assigned quotes is sent from Home 
 
 **Dynamics launch.** Set `embed.enabled`, `embed.dynamicsOrigins` (exact origins, no path or wildcard), `embed.sourceSystem` and `embed.initializeUrl`. A page that Dynamics frames at the base address runs the handshake; the same page opened on its own (`/#!/embed`) says "Open this quote from Dynamics". `READY` goes only to the exact origin the browser names as the parent when it is on the list, otherwise to each listed origin, never to `*`, and is repeated every two seconds until the answer comes or `embed.handshakeTimeoutMs` (10 s) runs out. A message is accepted only from a listed origin, from the parent window, with `code: HANDSHAKE`, `sourceSystem: cbsales_crm` and a well-formed GUID and token; anything else is ignored and logged with its origin only. The GUID and token are held in memory, sent once in the Initialize request, and never put in a URL, storage or log.
 
-**Not done here (backend or server work).** The Node server still sends `X-Frame-Options: DENY`, so a browser will refuse to frame the page until the server sends `Content-Security-Policy: frame-ancestors <Dynamics origin>` instead (story 26562). The quote data still comes from the QuoteData proxy; when the epic's quote APIs (story 26561) exist, change `QUOTEDATA_BASE` in `src/app/services/services.js` and map the responses. Sign-in is still MSAL or the local login; the server-side authorization-code sign-in of story 26559 replaces `AuthService.login`/`logout` later. Roles are not shown in the UI because `/me/permissions` does not return them.
+**Not done here (backend or server work).** The Node server still sends `X-Frame-Options: DENY`, so a browser will refuse to frame the page until the server sends `Content-Security-Policy: frame-ancestors <Dynamics origin>` instead (story 26562). The quote data still comes from the QuoteData proxy; when the epic's quote APIs (story 26561) exist, change `QUOTEDATA_BASE` in `src/app/services/services.js` and map the responses. Sign-in is the server-side SSO flow in `sso-auth.js` or the local login. It does not yet request the OMW API scope or keep roles, so story 26559's role-aware session still has to be added (see `OMW_BACKEND_API_SPEC.md`, G3). Roles are not shown in the UI because `/me/permissions` does not return them.
 
 ## QuoteData proxy
 
@@ -161,7 +162,6 @@ The service token is cached in memory until 10 seconds before it expires, and co
 | --- | --- |
 | `401 SIGN_IN_REQUIRED` | Browser session missing or expired; sign in again. |
 | `503 SERVICE_AUTH_NOT_CONFIGURED` | QuoteData client ID/secret/scope missing or a URL invalid (e.g. `http://` without `QUOTEDATA_ALLOW_HTTP`). |
-| `503 SSO_AUTH_NOT_CONFIGURED` | Set `SSO_CLIENT_ID` / `SSO_TENANT_ID`. |
 | `502 SERVICE_TOKEN_FAILED` | Token endpoint unreachable or rejected the credentials. Check the secret/scope and network access to the token host. |
 | `502 UPSTREAM_UNAUTHORIZED` | QuoteData rejected the service token; the service account lacks access. |
 | `403 UPSTREAM_FORBIDDEN`, `404 QUOTE_NOT_FOUND`, `409 QUOTE_CONFLICT` | Passed through from QuoteData with safe messages. |
@@ -174,7 +174,7 @@ Provider error bodies and secrets are never sent to the browser; the UI shows th
 
 - **TLS errors to internal hosts:** start Node with the system certificate store: `NODE_OPTIONS="--use-system-ca" npm start`. Never disable certificate checks.
 - **Outbound HTTP proxy:** the server connects directly to the token and QuoteData hosts and does not use `HTTPS_PROXY`. Run it on a network where both hosts are directly reachable.
-- **`AADSTS50011` on SSO sign-in:** `http://127.0.0.1:8081/` is not a registered redirect URI for the SSO app registration. Use the local login meanwhile.
+- **`AADSTS50011` on SSO sign-in:** the Azure AD app registration's redirect URI doesn't match. Register the bare origin root the server computes (see `AZURE_REDIRECT_URI` above and "Register the SSO redirect URI" in `CF_DEPLOY.md`), e.g. `http://127.0.0.1:8081/`. Use the local login meanwhile.
 - **Use one address consistently** (`127.0.0.1`, `localhost` or your `QM_PUBLIC_ORIGIN`); session cookies are per host.
 - **"Local authentication request is not allowed" from another machine:** set `QM_HOST=0.0.0.0` and `QM_PUBLIC_ORIGIN` to exactly the address in the browser bar, then restart.
 
@@ -183,7 +183,7 @@ Provider error bodies and secrets are never sent to the browser; the UI shows th
 **Cloud Foundry:** `manifest.yml`, `.cfignore` and `CF_DEPLOY.md` in this folder deploy the app the same way as the Orion Notification Platform UI: `cf push --no-start`, set the secrets with `cf set-env`, then `cf start`. See `CF_DEPLOY.md` for the steps, settings and troubleshooting. The rest of this section describes running on any other host.
 
 1. On a build machine: `npm ci && npm run build` (Node.js 20+).
-2. Copy `server.js`, `static-files.js`, `local-auth.js`, `quote-data-proxy.js`, `sso-identity.js`, `package.json`, `package-lock.json`, `server.properties` and `dist/` to the server, then run `npm ci --omit=dev` there (installs only the runtime packages, including `jose`).
+2. Copy `server.js`, `static-files.js`, `local-auth.js`, `sso-auth.js`, `quote-data-proxy.js`, `package.json`, `package-lock.json`, `server.properties` and `dist/` to the server, then run `npm ci --omit=dev` there (installs only the runtime packages).
 3. Fill in `server.properties` (or set real environment variables) and start with `NODE_ENV=production node server.js` under a process manager (systemd, pm2, a container). `npm start` also works but rebuilds first and needs the dev dependencies.
 4. Set `QM_HOST=0.0.0.0` and `QM_PUBLIC_ORIGIN` to the address users open. Put TLS in front (reverse proxy or load balancer) and use an `https://` origin so cookies are Secure and the server sends `Strict-Transport-Security`.
 5. Point the health check at `GET /health` or `/healthz` (answers `{"status":"ok"}` without signing in and reveals nothing else). `SIGINT`/`SIGTERM` finish in-flight requests before the process exits.

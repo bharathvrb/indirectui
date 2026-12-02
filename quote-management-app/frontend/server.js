@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const http = require('node:http');
 const path = require('node:path');
 const createLocalAuth = require('./local-auth');
+const createSsoAuth = require('./sso-auth');
 const createQuoteDataProxy = require('./quote-data-proxy');
 const createStaticHandler = require('./static-files');
 
@@ -38,12 +39,16 @@ function securityHeaders(options) {
 // Runs the request through each stage in turn; a stage hands over with res.emit('next').
 function createServer(options = {}) {
     const localAuth = createLocalAuth({ now: options.now });
+    const ssoAuth = createSsoAuth({ ...options.sso, now: options.now });
     const quoteDataProxy = createQuoteDataProxy({
-        ...options.proxy, now: options.now, getUser: localAuth.getUser
+        ...options.proxy, now: options.now,
+        getUser: req => localAuth.getUser(req) || ssoAuth.getUser(req)
     });
     const serveStatic = createStaticHandler({ root: options.root || path.join(__dirname, 'dist') });
     const headers = securityHeaders(options);
-    const stages = [localAuth, quoteDataProxy, serveStatic];
+    // ssoAuth must run before serveStatic: it intercepts GET / when Azure AD's redirect carries
+    // ?code=/?error= (the SPA fallback would otherwise just serve index.html for that same path).
+    const stages = [localAuth, ssoAuth, quoteDataProxy, serveStatic];
 
     const server = http.createServer((req, res) => {
         Object.keys(headers).forEach(name => res.setHeader(name, headers[name]));

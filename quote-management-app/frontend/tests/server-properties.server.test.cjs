@@ -27,7 +27,7 @@ test('loads KEY=VALUE lines, skipping comments, blanks, invalid keys and empty v
 
 test('real environment variables win over the file', t => {
     const env = { QUOTEDATA_SCOPE: 'from-environment' };
-    assert.deepEqual(loadProperties(file(t, 'QUOTEDATA_SCOPE=from-file\nSSO_TENANT_ID=tenant\n'), env), ['SSO_TENANT_ID']);
+    assert.deepEqual(loadProperties(file(t, 'QUOTEDATA_SCOPE=from-file\nAZURE_TENANT_ID=tenant\n'), env), ['AZURE_TENANT_ID']);
     assert.equal(env.QUOTEDATA_SCOPE, 'from-environment');
 });
 
@@ -41,8 +41,8 @@ test('a half-filled local login pair is dropped with a warning instead of failin
     const warnings = [];
     t.mock.method(console, 'warn', message => warnings.push(message));
     const env = {};
-    assert.deepEqual(loadProperties(file(t, 'LOCAL_LOGIN_USERNAME=bharath\nLOCAL_LOGIN_PASSWORD=<choose a password>\nSSO_CLIENT_ID=id\n'), env), ['SSO_CLIENT_ID']);
-    assert.deepEqual(env, { SSO_CLIENT_ID: 'id' });
+    assert.deepEqual(loadProperties(file(t, 'LOCAL_LOGIN_USERNAME=bharath\nLOCAL_LOGIN_PASSWORD=<choose a password>\nAZURE_CLIENT_ID=id\n'), env), ['AZURE_CLIENT_ID']);
+    assert.deepEqual(env, { AZURE_CLIENT_ID: 'id' });
     assert.equal(warnings.length, 1);
     const complete = {};
     assert.deepEqual(loadProperties(file(t, 'LOCAL_LOGIN_USERNAME=bharath\nLOCAL_LOGIN_PASSWORD=secret\n'), complete),
@@ -55,13 +55,14 @@ test('a half-filled local login pair is dropped with a warning instead of failin
 test('a missing file loads nothing, Windows line endings work, and the committed file holds no real secret', t => {
     assert.deepEqual(loadProperties(path.join(os.tmpdir(), 'qm-missing-' + Date.now()), {}), []);
     const env = {};
-    loadProperties(file(t, 'QUOTEDATA_SCOPE=s\r\nSSO_CLIENT_ID=c\r\n'), env);
-    assert.deepEqual(env, { QUOTEDATA_SCOPE: 's', SSO_CLIENT_ID: 'c' });
+    loadProperties(file(t, 'QUOTEDATA_SCOPE=s\r\nAZURE_CLIENT_ID=c\r\n'), env);
+    assert.deepEqual(env, { QUOTEDATA_SCOPE: 's', AZURE_CLIENT_ID: 'c' });
     const committed = fs.readFileSync(path.join(__dirname, '..', 'server.properties'), 'utf8');
     assert.match(committed, /^QUOTEDATA_CLIENT_SECRET=<[^>]+>$/m);
     assert.match(committed, /^LOCAL_LOGIN_PASSWORD=<[^>]+>$/m);
+    assert.match(committed, /^AZURE_CLIENT_SECRET=<[^>]+>$/m);
     // IDs and account names stay out of Git too: placeholders only, and no GUID anywhere in the committed file.
-    for (const key of ['QUOTEDATA_CLIENT_ID', 'SSO_CLIENT_ID', 'SSO_TENANT_ID', 'LOCAL_LOGIN_USERNAME']) {
+    for (const key of ['QUOTEDATA_CLIENT_ID', 'AZURE_CLIENT_ID', 'AZURE_TENANT_ID', 'LOCAL_LOGIN_USERNAME']) {
         assert.match(committed, new RegExp('^' + key + '=<[^>]+>$', 'm'));
     }
     assert.doesNotMatch(committed, /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i);

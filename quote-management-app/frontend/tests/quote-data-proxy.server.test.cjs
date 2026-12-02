@@ -14,8 +14,6 @@ const password = crypto.randomBytes(32).toString('base64url');
 const clientId = 'client +' + crypto.randomUUID();
 const clientSecret = crypto.randomBytes(32).toString('base64') + '&=+%';
 const scope = 'synthetic.read synthetic.write';
-const tenantId = crypto.randomUUID();
-const ssoClientId = crypto.randomUUID();
 const quoteRoute = '/api/quotedata/v1/quote';
 const completionRoute = quoteRoute + '/synthetic-quote';
 // The one update the browser may ask for (synthetic ids): the quote goes to SUCCESS, each listed step to COMPLETED.
@@ -23,36 +21,6 @@ const completion = (extra = {}) => ({
     quoteRequestId: 'synthetic-quote', state: 'SUCCESS',
     stepExecutions: [{ id: 3834, stepName: 'CREATE_AMENDMENT_PROPOSAL', stepStatus: 'COMPLETED' }], ...extra
 });
-let signingFixture;
-
-async function keys() {
-    if (!signingFixture) {
-        signingFixture = import('jose').then(async jose => {
-            const pair = await jose.generateKeyPair('RS256', { extractable: true });
-            const jwk = { ...await jose.exportJWK(pair.publicKey), kid: 'fixture-key', alg: 'RS256', use: 'sig' };
-            return { jose, ...pair, jwks: jose.createLocalJWKSet({ keys: [jwk] }) };
-        });
-    }
-    return signingFixture;
-}
-
-async function identity(overrides = {}, options = {}) {
-    const { jose, privateKey } = await keys();
-    const now = Math.floor(Date.now() / 1000);
-    const claims = {
-        sub: 'synthetic-user', tid: tenantId, iat: now, exp: now + 3600,
-        iss: 'https://login.microsoftonline.com/' + tenantId + '/v2.0',
-        aud: ssoClientId, ...overrides
-    };
-    for (const [key, value] of Object.entries(claims)) {
-        if (value === undefined) {
-            delete claims[key];
-        }
-    }
-    return new jose.SignJWT(claims).setProtectedHeader({
-        alg: options.alg || 'RS256', kid: 'fixture-key'
-    }).sign(options.key || privateKey);
-}
 
 function json(res, status, body) {
     res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -133,7 +101,6 @@ async function start(t, backend, options = {}) {
         QUOTEDATA_CLIENT_ID: clientId, QUOTEDATA_CLIENT_SECRET: clientSecret, QUOTEDATA_SCOPE: scope,
         QUOTEDATA_TOKEN_URL: 'http://127.0.0.1:' + backend.port + '/oauth/token',
         QUOTEDATA_BASE_URL: 'http://127.0.0.1:' + backend.port + '/quotedata/v1',
-        SSO_CLIENT_ID: ssoClientId, SSO_TENANT_ID: tenantId,
         ...options.environment
     };
     const server = localEnvironment(() => createServer({
@@ -261,61 +228,42 @@ test('anonymous, forged, duplicate, expired and logged-out local sessions never 
     assert.equal(backend.backendCalls.length, 0);
 });
 
-test('SSO requires real RS256 verification, trusted issuer/audience/tenant and required unexpired claims', async t => {
-    const { jose, jwks } = await keys();
-    const backend = await upstream(t);
-    const app = await start(t, backend, { local: false, proxy: { jwks } });
-    const valid = await identity();
-    check(await request(app, quoteRoute, { headers: { authorization: 'Bearer ' + valid } }), 200);
-    assert.notEqual(backend.backendCalls[0].headers.authorization, 'Bearer ' + valid);
-    assert.equal(backend.backendCalls[0].headers.cookie, undefined);
-    assert.equal(backend.tokenCalls[0].raw.includes(valid), false);
-    const now = Math.floor(Date.now() / 1000);
-    for (const claims of [
-        { iss: 'https://untrusted.invalid/' }, { aud: crypto.randomUUID() }, { tid: crypto.randomUUID() },
-        { exp: now - 1 }, { exp: undefined }, { iat: undefined }, { iat: now + 600 },
-        { sub: undefined }, { sub: '' }, { tid: undefined }
-    ]) {
-        check(await request(app, quoteRoute, {
-            headers: { authorization: 'Bearer ' + await identity(claims) }
-        }), 401, 'SIGN_IN_REQUIRED');
-    }
-    const wrongPair = await jose.generateKeyPair('RS256');
-    for (const invalid of [
-        await identity({}, { key: wrongPair.privateKey }),
-        await identity({}, { alg: 'HS256', key: crypto.randomBytes(32) }),
-        valid.split('.').slice(0, 2).join('.') + '.'
-    ]) {
-        check(await request(app, quoteRoute, {
-            headers: { authorization: 'Bearer ' + invalid }
-        }), 401, 'SIGN_IN_REQUIRED');
-    }
-    assert.equal(backend.backendCalls.length, 1);
-    assert.equal(backend.tokenCalls.length, 1);
+function directQuoteRequest(middleware, headers = {}) {
+    const response = new (require('node:events').EventEmitter)();
+    const outHeaders = {};
+    const result = new Promise(resolve => { response.end = value => resolve({ status: response.statusCode, body: value ? JSON.parse(value) : undefined }); });
+    response.setHeader = (key, value) => { outHeaders[key.toLowerCase()] = value; };
+    const request = new (require('node:events').EventEmitter)();
+    Object.assign(request, {
+        url: quoteRoute, method: 'GET', pause() {}, resume() {},
+        headers: { host: '127.0.0.1:8081', ...headers },
+        socket: { remoteAddress: '127.0.0.1', localPort: 8081 }
+    });
+    middleware(request, response);
+    return result;
+}
+
+test('a combined local-or-sso getUser option grants access when either session is present', async () => {
+    let ssoUser = null;
+    // Mirrors how server.js wires quote-data-proxy's getUser option:
+    // req => localAuth.getUser(req) || ssoAuth.getUser(req)
+    const middleware = createQuoteDataProxy({ environment: {}, getUser: () => ssoUser });
+    // Neither local nor sso session present: rejected.
+    const before = await directQuoteRequest(middleware);
+    assert.equal(before.status, 401);
+    assert.equal(before.body.code, 'SIGN_IN_REQUIRED');
+    // An sso-authenticated caller (as sso-auth.js's getUser(req) would report) clears the same gate that a
+    // local cookie session clears, without any bearer token ever being sent to the proxy.
+    ssoUser = { name: 'Fixture SSO user', username: 'sso-fixture@example.test', authType: 'sso' };
+    const after = await directQuoteRequest(middleware);
+    assert.notEqual(after.body && after.body.code, 'SIGN_IN_REQUIRED');
 });
 
-test('SSO completion preserves the request body across asynchronous identity verification', async t => {
-    const { jwks } = await keys();
-    const backend = await upstream(t);
-    const app = await start(t, backend, { local: false, proxy: { jwks } });
-    check(await request(app, completionRoute, {
-        method: 'PATCH', headers: { authorization: 'Bearer ' + await identity() }, body: completion()
-    }), 200);
-    assert.equal(backend.backendCalls.length, 1);
-    assert.equal(backend.backendCalls[0].method, 'PATCH');
-    assert.equal(backend.backendCalls[0].url, '/quotedata/v1/quote/synthetic-quote');
-    assert.equal(backend.backendCalls[0].headers['content-type'], 'application/json');
-    assert.deepEqual(JSON.parse(backend.backendCalls[0].raw), completion());
-});
-
-test('missing SSO configuration rejects bearer callers explicitly but local sessions still work', async t => {
-    const backend = await upstream(t);
-    const app = await start(t, backend, { environment: { SSO_CLIENT_ID: undefined, SSO_TENANT_ID: undefined } });
-    check(await request(app, quoteRoute, {
-        headers: { authorization: 'Bearer ' + await identity() }
-    }), 503, 'SSO_AUTH_NOT_CONFIGURED');
-    assert.equal(backend.tokenCalls.length, 0);
-    check(await request(app, quoteRoute, { headers: { cookie: await login(app) } }), 200);
+test('a request with neither a local nor an sso session is always rejected at the proxy gate', async () => {
+    const middleware = createQuoteDataProxy({ environment: {}, getUser: () => null });
+    const response = await directQuoteRequest(middleware);
+    assert.equal(response.status, 401);
+    assert.equal(response.body.code, 'SIGN_IN_REQUIRED');
 });
 
 test('service token caching honors expiry/skew and deduplicates concurrent acquisition', async t => {

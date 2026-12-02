@@ -1,55 +1,55 @@
 describe('Common SSO workspace', function() {
     'use strict';
-    var auth, root, location, q, interceptor, instance, fakeWindow, account, previous;
+    var auth, root, location, q, interceptor, win, previous, backend;
+
+    function ssoSession(overrides) {
+        return Object.assign({ enabled: true, authenticated: false, user: null, expiresAt: null }, overrides);
+    }
 
     beforeEach(function() {
-        account = null;
-        instance = {
-            getActiveAccount: jasmine.createSpy('getActiveAccount').and.callFake(function() { return account; }),
-            loginRedirect: jasmine.createSpy('loginRedirect'),
-            logoutRedirect: jasmine.createSpy('logoutRedirect'),
-            acquireTokenSilent: jasmine.createSpy('acquireTokenSilent')
-        };
         previous = {
-            instance: window.__msalInstance, config: window.AUTH_CONFIG, bypass: window.__ssoBypass,
-            appConfig: window.APP_CONFIG
+            sso: window.__ssoAuth, local: window.__localAuth, appConfig: window.APP_CONFIG
         };
-        fakeWindow = window;
-        window.__msalInstance = instance;
-        window.__ssoBypass = true;
+        window.__ssoAuth = ssoSession();
+        window.__localAuth = { enabled: false, authenticated: false, user: null, expiresAt: null };
         window.APP_CONFIG = angular.extend({}, window.APP_CONFIG);
-        window.AUTH_CONFIG = { clientId: 'test-client', tenantId: 'test-tenant', redirectUri: 'https://ui.test/' };
         angular.mock.module('quoteManagement', function($provide, $controllerProvider) {
             $provide.constant('API_BASE_URL', '/api');
             ['QuoteListCtrl', 'QuoteDetailCtrl', 'SupportTicketsCtrl'].forEach(function(name) {
                 $controllerProvider.register(name, function() {});
             });
         });
-        angular.mock.inject(function(AuthService, $rootScope, $location, $q, AuthInterceptor, $templateCache) {
+    });
+
+    function initialize() {
+        angular.mock.inject(function(AuthService, $rootScope, $location, $q, $window, AuthInterceptor, $templateCache, $httpBackend) {
             auth = AuthService;
             root = $rootScope;
             location = $location;
             q = $q;
+            win = $window;
             interceptor = AuthInterceptor;
+            backend = $httpBackend;
             ['login/login', 'quote-list/quote-list', 'quote-detail/quote-detail', 'support-tickets/support-tickets'].forEach(function(path) {
                 $templateCache.put('app/components/' + path + '.html', '<div></div>');
             });
         });
-    });
+    }
 
     afterEach(function() {
-        window.__msalInstance = previous.instance;
-        window.AUTH_CONFIG = previous.config;
-        window.__ssoBypass = previous.bypass;
+        window.__ssoAuth = previous.sso;
+        window.__localAuth = previous.local;
         window.APP_CONFIG = previous.appConfig;
     });
 
-    it('does not grant access from the old bypass flag', function() {
+    it('grants no access before the server reports a session', function() {
+        initialize();
         expect(auth.isAuthenticated()).toBe(false);
         expect(root.canUpdateQuotes).toBe(false);
     });
 
     it('preserves a case link and query state when routing to sign-in', function() {
+        initialize();
         location.url('/quotes/Q-123?tab=errors');
         root.$digest();
         expect(location.path()).toBe('/login');
@@ -58,6 +58,7 @@ describe('Common SSO workspace', function() {
     });
 
     it('accepts the Search page as a return destination', function() {
+        initialize();
         location.search('returnTo', '/search?search=ABC');
         expect(auth.getReturnUrl()).toBe('/search?search=ABC');
         location.search('returnTo', '/search/extra');
@@ -65,74 +66,73 @@ describe('Common SSO workspace', function() {
     });
 
     it('rejects external or unrecognized return destinations', function() {
+        initialize();
         ['https://outside.test/', '//outside.test', '/login', '/quotes\\outside', '/unknown'].forEach(function(target) {
             location.search('returnTo', target);
             expect(auth.getReturnUrl()).toBe('/quotes');
         });
     });
 
-    it('requires a client and tenant for sign-in', function() {
+    it('trusts the server-reported enabled flag rather than inspecting any client configuration itself', function() {
+        initialize();
         expect(auth.isSsoConfigured()).toBe(true);
-        fakeWindow.AUTH_CONFIG.clientId = '';
-        expect(auth.isSsoConfigured()).toBe(false);
-        // The committed config keeps the real IDs out of Git as ****; that must read as "not configured".
-        fakeWindow.AUTH_CONFIG.clientId = '****';
-        fakeWindow.AUTH_CONFIG.tenantId = '****';
+        window.__ssoAuth.enabled = false;
         expect(auth.isSsoConfigured()).toBe(false);
     });
 
-    it('requests only OIDC scopes on login by default', function() {
-        instance.loginRedirect.and.returnValue(q.when());
-        auth.login();
-        expect(instance.loginRedirect).toHaveBeenCalledWith({
-            scopes: ['openid', 'profile'],
-            redirectStartPage: fakeWindow.location.href
-        });
+    it('builds the server login redirect URL, encoding the return destination (login() performs the actual full-page navigation, which is not spy-able across browsers)', function() {
+        initialize();
+        location.search('returnTo', '/quotes/Q-123');
+        expect(auth.ssoLoginUrl(auth.getReturnUrl())).toBe('/auth/sso/login?returnTo=' + encodeURIComponent('/quotes/Q-123'));
+        expect(auth.ssoLoginUrl('')).toBe('/auth/sso/login');
     });
 
-    it('uses the ONP sign-in scopes and account selector without inventing API permissions', function() {
-        fakeWindow.AUTH_CONFIG.loginScopes = ['openid', 'profile', 'email', 'User.Read'];
-        fakeWindow.AUTH_CONFIG.loginPrompt = 'select_account';
-        instance.loginRedirect.and.returnValue(q.when());
-        auth.login();
-        expect(instance.loginRedirect).toHaveBeenCalledWith({
-            scopes: ['openid', 'profile', 'email', 'User.Read'],
-            prompt: 'select_account',
-            redirectStartPage: fakeWindow.location.href
-        });
+    it('refuses to redirect when the server has not configured SSO', function() {
+        window.__ssoAuth.enabled = false;
+        initialize();
+        var rejected;
+        auth.login().catch(function(error) { rejected = error; });
+        root.$digest();
+        expect(rejected).toBeDefined();
     });
 
-    it('sends an SSO identity token only to the same-origin proxy, never the Graph access token', function() {
-        account = { username: 'test-user' };
-        fakeWindow.AUTH_CONFIG.loginScopes = ['openid', 'profile', 'email', 'User.Read'];
-        instance.acquireTokenSilent.and.returnValue(q.when({ idToken: 'signed-test-identity', accessToken: 'graph-test-token' }));
+    it('recognizes the signed-in SSO user from the server session, until it expires', function() {
+        window.__ssoAuth = ssoSession({
+            authenticated: true, user: { name: 'SSO Fixture', username: 'sso-fixture@example.test', authType: 'sso' },
+            expiresAt: Date.now() + 3600000
+        });
+        initialize();
+        expect(auth.isAuthenticated()).toBe(true);
+        expect(auth.getUser().authType).toBe('sso');
+        window.__ssoAuth.expiresAt = Date.now() - 1000;
+        expect(auth.isAuthenticated()).toBe(false);
+    });
+
+    it('never attaches a bearer token for either local or SSO proxy callers; the cookie session proves identity', function() {
+        window.__ssoAuth = ssoSession({
+            authenticated: true, user: { name: 'SSO Fixture', username: 'sso-fixture@example.test', authType: 'sso' },
+            expiresAt: Date.now() + 3600000
+        });
+        initialize();
         var config;
         interceptor.request({ url: '/api/quotedata/v1/quote' }).then(function(value) { config = value; });
         root.$digest();
-        expect(config.headers.Authorization).toBe('Bearer ' + 'signed-test-identity');
-        expect(instance.acquireTokenSilent.calls.mostRecent().args[0].scopes)
-            .toEqual(['openid', 'profile', 'email', 'User.Read']);
+        expect(config.headers.Authorization).toBeUndefined();
+        expect(config.headers.authorization).toBeUndefined();
     });
 
-    it('never sends an identity token to a lookalike proxy origin', function() {
-        account = { username: 'test-user' };
+    it('never sends a request to a lookalike proxy origin', function() {
+        initialize();
         var config = { url: 'https://outside.invalid/api/quotedata/v1/quote' };
         expect(interceptor.request(config)).toBe(config);
-        expect(instance.acquireTokenSilent).not.toHaveBeenCalled();
-    });
-
-    it('rejects a missing SSO identity token rather than falling back to the Graph token', function() {
-        account = { username: 'test-user' };
-        instance.acquireTokenSilent.and.returnValue(q.when({ accessToken: 'graph-test-token' }));
-        var rejected;
-        interceptor.request({ url: '/api/quotedata/v1/quote' }).catch(function(error) { rejected = error; });
-        root.$digest();
-        expect(rejected.authRequired).toBe(true);
-        expect(rejected.status).toBe(401);
     });
 
     it('does not expire the user session when the upstream service token is rejected', function() {
-        account = { username: 'test-user' };
+        window.__ssoAuth = ssoSession({
+            authenticated: true, user: { name: 'SSO Fixture', username: 'sso-fixture@example.test', authType: 'sso' },
+            expiresAt: Date.now() + 3600000
+        });
+        initialize();
         location.url('/quotes');
         interceptor.responseError({
             status: 502, data: { code: 'UPSTREAM_UNAUTHORIZED' }, config: { url: '/api/quotedata/v1/quote' }
@@ -143,7 +143,11 @@ describe('Common SSO workspace', function() {
     });
 
     it('returns to login when the proxy cannot verify the caller identity', function() {
-        account = { username: 'test-user' };
+        window.__ssoAuth = ssoSession({
+            authenticated: true, user: { name: 'SSO Fixture', username: 'sso-fixture@example.test', authType: 'sso' },
+            expiresAt: Date.now() + 3600000
+        });
+        initialize();
         location.url('/quotes/Q-123');
         interceptor.responseError({ status: 401, config: { url: '/api/quotedata/v1/quote' } }).catch(angular.noop);
         root.$digest();
@@ -153,36 +157,15 @@ describe('Common SSO workspace', function() {
     });
 
     it('does not attach a bearer token to templates or lookalike origins', function() {
+        initialize();
         var template = { url: 'app/components/login/login.html' };
         var foreign = { url: 'https://quotes.test.evil/api/quotedata/v1/quote' };
         expect(interceptor.request(template)).toBe(template);
         expect(interceptor.request(foreign)).toBe(foreign);
-        expect(instance.acquireTokenSilent).not.toHaveBeenCalled();
-    });
-
-    it('attaches the identity token only after successful acquisition', function() {
-        account = { username: 'test-user' };
-        instance.acquireTokenSilent.and.returnValue(q.when({ idToken: 'test-identity' }));
-        var config;
-        interceptor.request({ url: '/api/quotedata/v1/quote' }).then(function(result) { config = result; });
-        root.$digest();
-        expect(config.headers.Authorization).toBe('Bearer test-identity');
-    });
-
-    it('rejects API requests instead of sending them after a token failure', function() {
-        account = { username: 'test-user' };
-        var failure = new Error('Token unavailable');
-        instance.acquireTokenSilent.and.returnValue(q.reject(failure));
-        var resolved = false, rejected;
-        interceptor.request({ url: '/api/quotedata/v1/quote' })
-            .then(function() { resolved = true; }, function(error) { rejected = error; });
-        root.$digest();
-        expect(resolved).toBe(false);
-        expect(rejected).toBe(failure);
     });
 
     it('keeps the active URL when session reauthentication is needed', function() {
-        account = { username: 'test-user' };
+        initialize();
         location.url('/quotes/Q-456?tab=processing');
         auth.requireLogin('session-expired');
         expect(location.path()).toBe('/login');
@@ -191,15 +174,29 @@ describe('Common SSO workspace', function() {
         expect(auth.isAuthenticated()).toBe(false);
     });
 
-    it('rejects an unauthenticated API request without calling token acquisition', function() {
+    it('rejects an unauthenticated API request', function() {
+        initialize();
         var rejected;
         interceptor.request({ url: '/api/quotedata/v1/quote' }).catch(function(error) { rejected = error; });
         root.$digest();
         expect(rejected.status).toBe(401);
-        expect(instance.acquireTokenSilent).not.toHaveBeenCalled();
+    });
+
+    it('signs out of the server session and sends the user back to sign-in', function() {
+        window.__ssoAuth = ssoSession({
+            authenticated: true, user: { name: 'SSO Fixture', username: 'sso-fixture@example.test', authType: 'sso' },
+            expiresAt: Date.now() + 3600000
+        });
+        initialize();
+        backend.expectPOST('/auth/sso/logout', {}).respond(200, { enabled: true, authenticated: false, user: null, expiresAt: null });
+        auth.logout();
+        backend.flush();
+        expect(auth.isAuthenticated()).toBe(false);
+        expect(location.path()).toBe('/login');
     });
 
     it('updates mobile navigation on the root scope', function() {
+        initialize();
         root.toggleNavigation();
         expect(root.mobileMenuOpen).toBe(true);
         root.toggleNavigation();

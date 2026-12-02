@@ -19,7 +19,7 @@ Nothing here has been run against a real backend. The UI side was tested against
 | 1 | **Permissions** `GET /me/permissions` | OMW backend | OMW UI | `/api/quotemgmt/v1/me/permissions` (configurable) | Yes, behind `access.enabled` |
 | 2 | **Initialize** `POST /initialize` (GUID → one-quote session) | OMW backend | OMW UI, inside the Dynamics iframe | `/api/quotemgmt/v1/initialize` (configurable) | Yes, behind `embed.enabled` |
 | 3 | **Handoff** `POST <HANDOFF_PATH>` | OMW backend | **Dynamics' backend**, never the UI | not fixed by the epic | No (not a UI call) |
-| 4 | **Direct sign-in**: login redirect, callback, session, logout | OMW backend / BFF | Browser navigation | Proposed in 3.4 | No. UI still uses MSAL or the local login |
+| 4 | **Direct sign-in**: login redirect, callback, session, logout | OMW backend / BFF | Browser navigation | Proposed in 3.4 | Partly. `sso-auth.js` already does a server-side code flow, but without OMW roles |
 | 5 | **Session and permission enforcement** on the existing quote APIs | QuoteData | OMW UI | `/api/quotedata/v1/quote…` | UI unchanged, backend adds checks |
 | 6 | **Quote retry** `POST /quote/{id}/retry` | QuoteData | OMW UI | `/api/quotedata/v1/quote/{id}/retry` | Yes, behind `features.retryEnabled`. The contract is **assumed** |
 | 7 | **Contract download** `GET <contractDownloadUrl>` | QuoteData / document service | OMW UI | `APP_CONFIG.contractDownloadUrl` | Yes, off while the URL is blank |
@@ -44,11 +44,11 @@ Either way the **cookie must be set on the UI's own host**, because the browser 
 
 **G2. A Dynamics case session cannot load a quote through the Node server today.** In a case session the UI sends no `Authorization` header (there is no ID token, only the session cookie). The Node proxy answers any `/api/quotedata/…` request that has neither the local-login cookie nor a bearer ID token with `401 SIGN_IN_REQUIRED` (confirmed with `curl`). So with Option B the proxy must also accept the OMW session cookie, forward it to QuoteData with the service token, and let QuoteData decide. With Option A this does not arise.
 
-**G3. A user who signs in with MSAL in the browser has no OMW roles the backend can see.** The SPA holds an ID token (scopes `openid profile email User.Read`). The epic reads roles from an **access token for `api://<OMW_APP_ID>/<OMW_API_SCOPE>`**, obtained by a server-side authorization-code flow (story 26559). The UI also does not attach any token to `/me/permissions`; it relies on a cookie. So `/me/permissions` for a DIRECT user only works once the backend creates a session cookie after the code flow (section 3.4). Until then the permissions API cannot tell who is asking.
+**G3. The Node server's SSO session carries no OMW roles the backend can see.** SSO sign-in is now a server-side authorization-code flow (`sso-auth.js`, routes `/auth/sso/login`, `/auth/sso/session`, `/auth/sso/logout`) with a client secret, ending in an `HttpOnly` cookie (`qm_sso_session`). That cookie names a session held in the Node server's memory, and the flow asks only for `openid profile email User.Read`. The epic (story 26559) reads roles from an **access token for `api://<OMW_APP_ID>/<OMW_API_SCOPE>`**, held in a session the OMW backend can see. So `/me/permissions` cannot learn who is asking or what roles they hold from this cookie.
 
-What happens if `access.enabled` is switched on too early: the UI calls permissions only after its own sign-in check passes (MSAL account or local login), the backend sees no session, answers `401`, and the UI sends the person back to the sign-in page. Signing in again changes nothing, so they loop. The **local login** (`qm_local_session`) is held in the Node server's memory and is invisible to the backend, so it has the same problem. Keep `access.enabled` off in environments that use the local login, or have the Node server answer `/me/permissions` itself for those users.
+What happens if `access.enabled` is switched on too early: the UI calls permissions only after its own sign-in check passes (SSO or local login), the backend sees no session of its own and answers `401`, and the UI sends the person back to the sign-in page. Signing in again changes nothing, so they loop. The **local login** (`qm_local_session`) has the same problem. Keep `access.enabled` off in environments that use the local login, or have the Node server answer `/me/permissions` itself for those users.
 
-The UI change that follows is small (the sign-in button navigates to the backend login URL instead of calling MSAL) and I can make it once the URLs exist.
+Two ways to close the gap (Proposed). Either extend `sso-auth.js` to also request the OMW API scope, keep the access token and roles in the session, and answer `/me/permissions` from the Node server; or move the sign-in into the OMW backend as in section 3.4. The first is a small change on top of what already exists. I can make it once you choose.
 
 **G4. The epic contradicts itself on Handoff.** Story 26419 says "No database read, no quote-existence check, no case-number check", and `records[0].id` must be a UUID (format only). Diagram 2 adds `externalCaseId` and `caseNumber`, a database read, a case-number comparison (check 8) and a possible 404. Decide which one is built. This spec follows the story.
 
@@ -220,7 +220,7 @@ In this call the UI treats **every 401** as "Session expired. Reopen the case fr
 
 ### 3.4 Direct sign-in (story 26559): proposed endpoints
 
-The browser does not call these with XHR; it navigates to them. The epic fixes the behaviour but not the paths, and today the UI uses MSAL or the local login instead (G3). All names below are **Proposed**.
+The browser does not call these with XHR; it navigates to them. The epic fixes the behaviour but not the paths, and today `sso-auth.js` (or the local login) provides the session instead (G3). All names below are **Proposed**.
 
 | Endpoint | Behaviour (Epic) |
 | --- | --- |
@@ -475,6 +475,7 @@ The UI also accepts `number` or `currentPage` for the page, `quotes` instead of 
 
 | Endpoint | Purpose |
 | --- | --- |
+| `GET /auth/sso/login`, `GET /` with `?code=&state=` (callback), `GET /auth/sso/session`, `POST /auth/sso/logout` | Server-side SSO (`sso-auth.js`): starts the Entra code flow with the client secret, then keeps a session behind the `qm_sso_session` cookie. Same session shape as the local login |
 | `GET /auth/local/session` | `{ enabled, authenticated, user: { username }, expiresAt }`; the UI reads it at start-up |
 | `POST /auth/local/login` | `{ username, password }` → session cookie `qm_local_session` (`HttpOnly; SameSite=Strict`), 5 failures per 5 minutes per client address, then `429` |
 | `POST /auth/local/logout` | Clears the session |

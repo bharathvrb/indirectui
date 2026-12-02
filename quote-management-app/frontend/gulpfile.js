@@ -46,12 +46,7 @@ function fonts() {
         .pipe(gulp.dest('dist/vendor/fonts'));
 }
 
-function msal() {
-    return gulp.src('node_modules/@azure/msal-browser/lib/msal-browser.min.js', { encoding: false })
-        .pipe(gulp.dest('dist/vendor/msal'));
-}
-
-const build = gulp.series(clean, gulp.parallel(application, angular, bootstrap, icons, fonts, msal));
+const build = gulp.series(clean, gulp.parallel(application, angular, bootstrap, icons, fonts));
 
 function watch() {
     return gulp.watch('src/**/*', build);
