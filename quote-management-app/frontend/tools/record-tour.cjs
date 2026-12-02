@@ -13,7 +13,7 @@
 //   ffmpeg -i <webm> -ss 0.6 -vf "fps=24,scale=1280:720" -c:v libx264 -preset slow -crf 29 -pix_fmt yuv420p -movflags +faststart -an quote-management-tour.mp4
 //   ffmpeg -i quote-management-tour.mp4 -c:v libvpx -b:v 0 -crf 36 -deadline good -cpu-used 2 -pix_fmt yuv420p -an quote-management-tour.webm
 //   ffmpeg -ss 14 -i quote-management-tour.mp4 -frames:v 1 -vf scale=960:-2 -q:v 4 quote-management-tour.jpg
-// and update tourChapters in quote-list.controller.js with the printed list (the times already have the 0.6 s taken off).
+// and update the chapters in src/app/components/shared/tour.component.js with the printed list (the times already have the 0.6 s taken off).
 const { chromium } = require('playwright');
 const out = process.argv[2];
 const BASE = process.env.QM_TOUR_BASE || 'http://127.0.0.1:8081';

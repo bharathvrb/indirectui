@@ -125,6 +125,11 @@ angular.module('quoteManagement', ['ngRoute'])
             var main = document.getElementById('main-content');
             if (main) main.focus();
         };
+        // "Watch tour" in the menu: the qmTour component opens the pop-up. A phone's drawer closes first so the video is not behind it.
+        $rootScope.openTour = function() {
+            $rootScope.mobileMenuOpen = false;
+            $rootScope.$broadcast('qm:open-tour');
+        };
         $rootScope.toggleNavigation = function() {
             $rootScope.mobileMenuOpen = !$rootScope.mobileMenuOpen;
             // Opening the drawer moves the keyboard into it; closing it returns to the button that opened it.

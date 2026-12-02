@@ -1122,21 +1122,132 @@ body.is-login .app-topbar .qm-topbar-actions { margin-left: auto; }
     body.qm-app:not(.is-login) .app-content { margin-left: 0; }
 }
 
-/* ---- Home: how many quotes to load ---- */
-.qm-size-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--qm-border); border-radius: var(--qm-radius); background: var(--qm-surface); box-shadow: var(--qm-shadow-xs); }
-.qm-size-label { display: inline-flex; align-items: center; gap: 8px; font-size: var(--fs-sm); font-weight: 700; color: var(--qm-text-soft); }
-.qm-size-label i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 9px; background: var(--qm-primary-soft); color: var(--qm-primary); }
-.qm-size-seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 12px; background: var(--qm-surface-sunken); }
-.qm-size-seg button { min-width: 44px; min-height: 30px; padding: 0 12px; border: 0; border-radius: 9px; background: transparent; color: var(--qm-muted); font-size: var(--fs-sm); font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; transition: background .15s, color .15s, box-shadow .15s; }
-.qm-size-seg button:hover { color: var(--qm-text); }
-.qm-size-seg button.is-active { background: var(--qm-surface); color: var(--qm-primary); box-shadow: 0 1px 3px rgba(10, 15, 28, .16); }
-.qm-size-custom { display: inline-flex; align-items: stretch; gap: 6px; }
-.qm-size-custom input { width: 92px; min-height: 36px; padding: 0 10px; border: 1px solid var(--qm-border-strong); border-radius: 10px; background: var(--qm-surface); color: var(--qm-text); font-size: var(--fs-base); font-weight: 600; font-variant-numeric: tabular-nums; }
-.qm-size-custom.is-active input { border-color: var(--qm-primary); box-shadow: 0 0 0 3px var(--qm-primary-ring); }
-.qm-size-custom input::placeholder { color: var(--qm-faint); font-weight: 500; }
-.qm-size-note { margin-left: auto; font-size: var(--fs-sm); color: var(--qm-muted); }
+/* ---- Home: how many quotes to load (a button beside Refresh that opens a pop-up of circles) ---- */
+.qm-size-menu { position: relative; }
+.qm-size-trigger { display: inline-flex; align-items: center; }
+.qm-size-count { display: inline-grid; place-items: center; min-width: 30px; height: 22px; margin-left: 9px; padding: 0 8px; border-radius: 999px; background: var(--qm-primary); color: #fff; font-size: var(--fs-label); font-weight: 800; font-variant-numeric: tabular-nums; }
+.qm-pop-backdrop { position: fixed; inset: 0; z-index: 40; background: transparent; }
+.qm-size-pop { position: fixed; z-index: 41; top: 130px; right: 24px; width: min(320px, calc(100vw - 32px)); padding: 20px 20px 16px; border: 1px solid var(--qm-border); border-radius: 22px; background: var(--qm-surface); box-shadow: var(--qm-shadow-raised); animation: pop-in .22s var(--qm-ease) both; transform-origin: top right; }
+.qm-size-pop::before { content: ''; position: absolute; top: -7px; right: 38px; width: 14px; height: 14px; border-left: 1px solid var(--qm-border); border-top: 1px solid var(--qm-border); background: var(--qm-surface); transform: rotate(45deg); }
+.qm-size-pop-title { margin: 0; font-family: var(--qm-display); font-size: var(--fs-lg); font-weight: 800; letter-spacing: -.02em; }
+.qm-size-pop-sub { margin: 2px 0 6px; color: var(--qm-muted); font-size: var(--fs-sm); }
+/* The dial */
+.qm-dial { display: grid; place-items: center; margin: 2px 0 0; }
+.qm-dial-face { position: relative; width: 232px; height: 232px; border-radius: 50%; outline: none; }
+.qm-dial-face:focus-visible { box-shadow: 0 0 0 3px var(--qm-primary-ring); }
+.qm-dial-svg { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+.qm-dial-svg:active { cursor: grabbing; }
+.qm-dial-track, .qm-dial-progress { fill: none; stroke-width: 15; stroke-linecap: round; }
+.qm-dial-track { stroke: var(--qm-surface-sunken); }
+.qm-dial-progress { stroke: url(#qm-dial-gradient); }
+.qm-dial-stop-a { stop-color: #7aa2ff; }
+.qm-dial-stop-b { stop-color: var(--qm-primary); }
+.qm-dial-mark circle { fill: var(--qm-border-strong); transition: fill .2s; }
+.qm-dial-mark.is-on circle { fill: var(--qm-primary); }
+.qm-dial-mark text { transition: opacity .15s; }
+.qm-dial-mark.is-covered text { opacity: 0; }
+.qm-dial-mark text { fill: var(--qm-faint); font-size: 10px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.qm-dial-handle { transition: transform .12s ease-out; }
+.qm-dial-handle-halo { fill: var(--qm-primary-ring); }
+.qm-dial-handle-dot { fill: #fff; stroke: var(--qm-primary); stroke-width: 5; filter: drop-shadow(0 3px 5px rgba(10, 15, 28, .3)); }
+.qm-dial-centre { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
+.qm-dial-value { color: var(--qm-text); font-family: var(--qm-display); font-size: 3rem; font-weight: 800; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+@media (prefers-reduced-motion: reduce) { .qm-dial-handle { transition: none; } }
+.qm-size-load { display: flex; margin-top: 10px; align-items: center; justify-content: center; width: 100%; min-height: 44px; border-radius: 14px; font-weight: 700; }
+.qm-size-note { margin: 10px 4px 0; text-align: center; color: var(--qm-muted); font-size: var(--fs-sm); }
 .qm-size-note.is-error { color: var(--qm-red-text); font-weight: 600; }
-@media (max-width: 767.98px) { .qm-size-note { margin-left: 0; flex-basis: 100%; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(-6px) scale(.96); } }
+@media (max-width: 575.98px) { .qm-size-pop { left: 16px; right: 16px; top: auto; bottom: 16px; width: auto; } .qm-size-pop::before { display: none; } }
+
+/* The tour is a button in the left menu, styled like its links */
+.qm-nav-button { width: 100%; border: 0; background: transparent; text-align: left; font: inherit; cursor: pointer; }
+
+/* ---- Quote detail v2: Customer, Sites, Products and Promotions ---- */
+.qm-eyebrow { margin: 0 0 2px; color: var(--qm-primary); font-size: var(--fs-label); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+
+/* Customer: a banner, an avatar that overlaps it, and only the details that exist */
+.qm-profile { display: block; padding: 0; }
+.qm-profile::before { display: none; }
+.qm-profile-banner { position: relative; height: 100px; overflow: hidden; background: var(--qm-gradient); }
+.qm-profile-banner span { position: absolute; border-radius: 50%; background: rgba(255, 255, 255, .12); }
+.qm-profile-banner span:nth-child(1) { width: 260px; height: 260px; right: -50px; top: -150px; }
+.qm-profile-banner span:nth-child(2) { width: 150px; height: 150px; right: 210px; top: 40px; background: rgba(255, 255, 255, .08); }
+.qm-profile-banner span:nth-child(3) { width: 110px; height: 110px; left: 34%; top: -62px; background: rgba(255, 255, 255, .07); }
+.qm-profile-top { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: 12px 22px; margin-top: -30px; padding: 0 28px; }
+.qm-profile-mark { width: 88px; height: 88px; border: 4px solid var(--qm-surface); border-radius: 28px; font-size: 2.125rem; }
+.qm-profile-main { padding-bottom: 6px; min-width: 0; }
+.qm-profile-export { margin-bottom: 8px; }
+.qm-facts { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin: 0; padding: 22px 28px 28px; list-style: none; }
+.qm-fact { position: relative; display: flex; align-items: center; gap: 14px; min-width: 0; padding: 14px 16px; border: 1px solid var(--qm-border); border-radius: 16px; background: var(--qm-surface-soft); transition: border-color .2s, box-shadow .2s, transform .2s; }
+.qm-fact:hover, .qm-fact:focus-within { border-color: var(--qm-primary); box-shadow: 0 8px 22px -14px rgba(29, 79, 215, .55); transform: translateY(-1px); }
+.qm-fact-icon { display: grid; place-items: center; flex: none; width: 40px; height: 40px; border-radius: 13px; background: var(--qm-primary-soft); color: var(--qm-primary); font-size: 1.0625rem; }
+.qm-fact-text { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.qm-fact-label { color: var(--qm-muted); font-size: var(--fs-label); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.qm-fact-value { font-size: var(--fs-md); font-weight: 700; overflow-wrap: anywhere; }
+.qm-fact-value.is-id { font-family: var(--qm-mono); font-size: var(--fs-base); font-weight: 600; }
+.qm-fact-copy { flex: none; display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 9px; background: transparent; color: var(--qm-faint); opacity: 0; transition: opacity .15s, background .15s, color .15s; }
+.qm-fact:hover .qm-fact-copy, .qm-fact:focus-within .qm-fact-copy, .qm-fact-copy:focus-visible { opacity: 1; }
+.qm-fact-copy:hover { background: var(--qm-primary-soft); color: var(--qm-primary); }
+@media (hover: none) { .qm-fact-copy { opacity: 1; } }
+
+/* Address: a map-style tile beside the address */
+.qm-address { display: grid; grid-template-columns: 190px minmax(0, 1fr) auto; align-items: stretch; gap: 0 26px; padding: 0; overflow: hidden; }
+.qm-map { position: relative; min-height: 150px; background:
+    linear-gradient(115deg, transparent 44%, rgba(255, 255, 255, .75) 44% 49%, transparent 49%),
+    linear-gradient(25deg, transparent 58%, rgba(255, 255, 255, .6) 58% 62%, transparent 62%),
+    linear-gradient(90deg, var(--qm-ring-line) 1px, transparent 1px) 0 0 / 30px 30px,
+    linear-gradient(0deg, var(--qm-ring-line) 1px, transparent 1px) 0 0 / 30px 30px,
+    radial-gradient(circle at 72% 28%, var(--qm-blob-a), transparent 58%), var(--qm-primary-soft); }
+.qm-map-pin { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: var(--qm-gradient); color: #fff; font-size: 1.25rem; box-shadow: 0 10px 22px -6px rgba(29, 79, 215, .65), 0 0 0 5px rgba(255, 255, 255, .55); }
+.qm-address-text { padding: 22px 0; min-width: 0; flex: none; }
+.qm-address-text .qm-card-title { margin-bottom: 8px; }
+.qm-address-line { font-size: var(--fs-lg); font-weight: 800; letter-spacing: -.02em; }
+.qm-address-geo { margin-top: 12px; }
+.qm-address-copy { align-self: center; margin-right: 24px; white-space: nowrap; }
+@media (prefers-reduced-motion: no-preference) {
+    .qm-map-pin::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 2px solid var(--qm-primary); opacity: 0; animation: map-ping 2.4s ease-out infinite; }
+}
+@keyframes map-ping { 0% { transform: scale(.8); opacity: .55; } 80%, 100% { transform: scale(1.9); opacity: 0; } }
+
+/* Sites */
+.qm-site { gap: 14px; padding: 20px 22px; border-radius: 20px; background: linear-gradient(180deg, var(--qm-surface) 0%, var(--qm-surface-soft) 100%); }
+.qm-site-icon { width: 48px; height: 48px; border-radius: 16px; box-shadow: 0 12px 22px -10px rgba(29, 79, 215, .8), 0 0 0 4px var(--qm-primary-soft); }
+.qm-site.is-selected { box-shadow: 0 0 0 3px var(--qm-primary-ring), var(--qm-shadow); }
+.qm-site-address { padding: 10px 12px; border-radius: 12px; background: var(--qm-surface-sunken); }
+.qm-site-ids li { border-radius: 10px; }
+
+/* Products: a colour bar says what the quote does to each one */
+.qm-product-site > .card-header { padding: 16px 20px; background: linear-gradient(90deg, var(--qm-primary-soft), transparent 70%); border-bottom: 1px solid var(--qm-border); }
+.qm-product { gap: 12px; padding: 16px 18px 14px 22px; border-radius: 18px; }
+.qm-product::after { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 5px; border-radius: 18px 0 0 18px; background: var(--qm-border-strong); }
+.qm-product.act-add::after { background: var(--qm-green); }
+.qm-product.act-delete::after { background: var(--qm-red); }
+.qm-product.act-change::after { background: var(--qm-amber); }
+.qm-product-icon, .qm-product-head .qm-tree-toggle { width: 38px; height: 38px; border-radius: 12px; }
+.qm-product.is-child::before { left: -19px; top: 30px; width: 16px; border-radius: 2px; }
+.qm-price-list li { border-radius: 12px; background: var(--qm-surface-soft); }
+
+/* Promotions: a ticket with a perforated edge */
+.qm-promo { position: relative; overflow: hidden; gap: 14px; padding: 22px 22px 18px; border-left-width: 1px; border-radius: 20px; background: linear-gradient(135deg, var(--qm-surface) 0%, var(--qm-surface-soft) 100%); }
+.qm-promo::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--qm-gradient); }
+.qm-promo.is-pending::before { background: var(--qm-amber); }
+.qm-promo.is-rejected::before { background: var(--qm-red); }
+.qm-promo.is-pending, .qm-promo.is-rejected { border-left-color: var(--qm-border); }
+.qm-promo > header { position: relative; margin: 0 -22px; padding: 0 22px 16px; border-bottom: 2px dotted var(--qm-border-strong); }
+.qm-promo > header::before, .qm-promo > header::after { content: ''; position: absolute; bottom: -9px; width: 16px; height: 16px; border: 1px solid var(--qm-border); border-radius: 50%; background: var(--qm-canvas); }
+.qm-promo > header::before { left: -9px; }
+.qm-promo > header::after { right: -9px; }
+.qm-promo-icon { width: 44px; height: 44px; border-radius: 14px; box-shadow: 0 10px 20px -8px rgba(29, 79, 215, .7); }
+
+@media (max-width: 767.98px) {
+    .qm-profile-top { grid-template-columns: auto minmax(0, 1fr); padding: 0 18px; }
+    .qm-profile-export { grid-column: 1 / -1; justify-self: start; margin-bottom: 0; }
+    .qm-facts { padding: 18px; }
+    .qm-address { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .qm-map { min-height: 110px; }
+    .qm-address-text { padding: 18px 18px 8px; }
+    .qm-address-copy { justify-self: start; margin: 0 18px 18px; }
+}
 
 /* Phones: 16px form text stops iOS from zooming in when a field is focused. */
 @media (max-width: 575.98px) {

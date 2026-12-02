@@ -7,10 +7,24 @@
         <p class="qm-subtitle mb-0 mt-1">{{pageMode === 'home' ? 'Filter the list and open a quote to see its status, steps and errors.' : 'Choose what to look up by, then enter its value to open the quote.'}}</p>
       </div>
       <div class="qm-head-actions">
-        <button type="button" id="tour-open" class="btn btn-outline-primary" ng-click="openTour()" ng-if="pageMode === 'home'" aria-haspopup="dialog">
-          <i class="bi bi-play-circle me-1" aria-hidden="true"></i>Watch tour
-        </button>
-        <a class="btn btn-outline-primary qm-search-link" href="#!/search" ng-if="pageMode === 'home' && access.allows('search')"><i class="bi bi-search me-1" aria-hidden="true"></i>Search</a>
+        <div class="qm-size-menu" ng-if="pageMode === 'home' && listEnabled">
+          <button type="button" id="size-open" class="btn btn-outline-primary qm-size-trigger" ng-click="toggleSizeMenu()"
+                  aria-haspopup="dialog" aria-expanded="{{!!sizeForm.open}}" aria-controls="size-pop">
+            <i class="bi bi-collection me-1" aria-hidden="true"></i>Quotes to load<span class="qm-size-count">{{pageSize}}</span>
+          </button>
+          <div qm-portal ng-if="sizeForm.open" ng-keydown="sizeKeydown($event)">
+            <div class="qm-pop-backdrop" ng-click="closeSizeMenu()" aria-hidden="true"></div>
+            <div id="size-pop" class="qm-size-pop" ng-style="sizeForm.pos" role="dialog" aria-labelledby="size-pop-title">
+              <p class="qm-size-pop-title" id="size-pop-title">How many quotes?</p>
+              <qm-dial value="sizeForm.draft" min="1" max="sizeMax" marks="sizeChoices" label="Number of quotes to load" unit="quotes"
+                       on-change="setDraft(value)" on-commit="commitDraft()"></qm-dial>
+              <button type="button" id="size-load" class="btn btn-primary qm-size-load" ng-click="commitDraft()">
+                <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Load {{draftLabel()}}
+              </button>
+              <p class="qm-size-note is-error" id="size-pop-note" ng-if="sizeForm.error" role="alert">{{sizeForm.error}}</p>
+            </div>
+          </div>
+        </div>
         <button type="button" class="btn btn-primary qm-action-btn" ng-click="refresh()" ng-disabled="(lookupOnly || requireTerm) && !searchTerm" ng-if="listEnabled">
           <i class="bi bi-arrow-clockwise me-1" aria-hidden="true" ng-class="{'qm-spin': loading}"></i>Refresh
         </button>
@@ -127,7 +141,7 @@
                  ng-change="applyFilters()" aria-describedby="quote-date-feedback" ng-attr-aria-invalid="{{!!validationError}}">
         </div>
         <div class="col-12 col-lg-6 d-flex align-items-end">
-          <p class="small text-muted mb-2"><i class="bi bi-sort-down me-1" aria-hidden="true"></i>{{pageMode === 'home' ? 'Narrows the ' + pageSize + ' quotes already loaded, newest first; nothing is requested again.' : 'Newest first.'}} Pick a suggestion or type a value exactly as it appears, then press Enter.</p>
+          <p class="small text-muted mb-2"><i class="bi bi-sort-down me-1" aria-hidden="true"></i>{{pageMode === 'home' ? 'Narrows the quotes already loaded.' : 'Newest first.'}} Pick a suggestion or type a value, then press Enter.</p>
         </div>
       </div>
       </div></div>
@@ -147,54 +161,10 @@
   </div>
   </form>
 
-  <div class="qm-size-bar" ng-if="latestOnly && listEnabled" role="group" aria-labelledby="size-bar-label">
-    <span class="qm-size-label" id="size-bar-label"><i class="bi bi-collection" aria-hidden="true"></i>Quotes to load</span>
-    <div class="qm-size-seg" role="group" aria-label="Preset counts">
-      <button type="button" ng-repeat="n in sizeChoices track by n" ng-class="{'is-active': pageSize === n}" aria-pressed="{{pageSize === n}}"
-              ng-click="setPageSize(n)">{{n}}</button>
-    </div>
-    <form class="qm-size-custom" ng-class="{'is-active': !isPresetSize()}" ng-submit="applyCustomSize()" novalidate>
-      <label for="home-size-custom" class="visually-hidden">Custom number of quotes, 1 to {{sizeMax}}</label>
-      <input id="home-size-custom" type="number" inputmode="numeric" min="1" max="{{sizeMax}}" step="1" autocomplete="off"
-             placeholder="{{isPresetSize() ? 'Custom' : pageSize}}" ng-model="sizeForm.custom" ng-change="sizeForm.error = ''"
-             ng-attr-aria-invalid="{{!!sizeForm.error}}" aria-describedby="size-bar-note">
-      <button type="submit" class="btn btn-sm btn-primary">Load</button>
-    </form>
-    <span class="qm-size-note" id="size-bar-note" ng-class="{'is-error': sizeForm.error}" role="status">
-      {{sizeForm.error || ('Loads that many in one request, shown 25 to a page. Up to ' + sizeMax + '.')}}
-    </span>
-  </div>
   <div ng-class="{'qm-idle-hidden': !listEnabled || ((lookupOnly || requireTerm) && pageMode !== 'home' && !dataReady && !loading && !error)}">
     <quote-table rows="quotes" loading="loading" error="error" tracking-id="trackingId" ready="dataReady"
                current-page="currentPage" total-pages="totalPages" total-elements="totalElements" page-size="tablePageSize || pageSize"
                idle-message="{{lookupOnly ? 'Enter a quote request ID, external ID, or proposal ID to load a quote.' : requireTerm ? 'Enter something to search for.' : 'Fix the highlighted filters to see results.'}}"
                on-page="goToPage(page)" on-retry="refresh()" latest-only="latestOnly && totalPages <= 1"></quote-table>
-  </div>
-  <div class="recovery-dialog-backdrop" ng-if="tour.open" ng-click="closeTour()">
-    <section id="tour-dialog" class="recovery-dialog qm-tour-dialog" role="dialog" aria-modal="true" aria-labelledby="tour-title"
-             ng-click="$event.stopPropagation()" ng-keydown="tourKeydown($event)">
-      <div class="qm-dialog-head">
-        <i class="bi bi-play-circle-fill" aria-hidden="true"></i>
-        <div>
-          <h2 id="tour-title">Quote Management tour</h2>
-          <p class="small text-muted mb-0">About two and a half minutes: signing in, Home, opening a quote, Mark completed, every tab, Search and Support tickets.</p>
-        </div>
-      </div>
-      <div class="qm-dialog-body">
-        <!-- Addresses are bound, not written out: a video or image in plain template text starts downloading as soon as the page is compiled. -->
-        <video id="tour-video" class="qm-tour-video" controls playsinline preload="metadata" ng-attr-poster="{{tourFiles.poster}}"
-               aria-label="Quote Management tour video">
-          <source ng-attr-src="{{tourFiles.mp4}}" type="video/mp4">
-          <source ng-attr-src="{{tourFiles.webm}}" type="video/webm">
-          Your browser cannot play this video.
-        </video>
-        <div class="qm-tour-chapters" role="group" aria-label="Jump to a part of the tour">
-          <button type="button" class="qm-recent-chip" ng-repeat="chapter in tourChapters track by chapter.label" ng-click="seekTour(chapter.time)">{{chapter.label}}</button>
-        </div>
-      </div>
-      <div class="qm-dialog-foot">
-        <button type="button" id="tour-close" class="btn btn-primary" ng-click="closeTour()">Close</button>
-      </div>
-    </section>
   </div>
 </div>

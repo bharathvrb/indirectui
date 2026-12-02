@@ -59,9 +59,9 @@ angular.module('quoteManagement')
       var homeKey = null;    // how many that request asked for
       $scope.tablePageSize = $scope.latestOnly ? HOME_VIEW_SIZE : null;
       $scope.sizeMax = HOME_SIZE_MAX;
-      $scope.sizeChoices = [10, 25, 50, 100].filter(function(n) { return n <= HOME_SIZE_MAX; });
+      $scope.sizeChoices = [10, 25, 50, 75, 100].filter(function(n) { return n <= HOME_SIZE_MAX; });
       // One object, so the bar (inside an ng-if, a child scope) and this controller always share the same fields.
-      $scope.sizeForm = { custom: null, error: '' };
+      $scope.sizeForm = { draft: null, error: '' };
       function clampSize(value, fallback) {
         var n = view.integer(value, null, 1);
         return n === null ? fallback : Math.min(HOME_SIZE_MAX, n);
@@ -161,58 +161,6 @@ angular.module('quoteManagement')
         $scope.searchTerm = item.term;
         $scope.searchBy = item.by;
         $scope.applyFilters();
-      };
-      // Home: "Watch tour" opens the product tour video. The video element only exists while the pop-up is open,
-      // so nothing is downloaded until someone asks for it.
-      $scope.tour = { open: false };
-      $scope.tourFiles = { poster: 'assets/media/quote-management-tour.jpg', mp4: 'assets/media/quote-management-tour.mp4', webm: 'assets/media/quote-management-tour.webm' };
-      // Chapter start times in seconds, matching the recorded tour (src/assets/media/quote-management-tour.mp4 and .webm).
-      $scope.tourChapters = [
-        { label: 'Sign in', time: 0 }, { label: 'Home', time: 10.2 }, { label: 'Filters', time: 22 }, { label: 'Open a quote', time: 34.7 },
-        { label: 'Journey and errors', time: 48.2 }, { label: 'Mark completed', time: 66.5 }, { label: 'Tabs', time: 80.5 },
-        { label: 'Search', time: 120.2 }, { label: 'Support tickets', time: 133.8 }
-      ];
-      var tourReturnFocus = null;
-      $scope.openTour = function() {
-        tourReturnFocus = document.activeElement;
-        $scope.tour.open = true;
-        $timeout(function() {
-          var close = document.getElementById('tour-close');
-          if (close) close.focus();
-        });
-      };
-      $scope.closeTour = function() {
-        var video = document.getElementById('tour-video');
-        if (video && video.pause) video.pause();
-        $scope.tour.open = false;
-        $timeout(function() {
-          if (tourReturnFocus && document.documentElement.contains(tourReturnFocus)) tourReturnFocus.focus();
-        });
-      };
-      $scope.seekTour = function(time) {
-        var video = document.getElementById('tour-video');
-        if (!video) return;
-        video.currentTime = time;
-        var started = video.play && video.play();
-        if (started && started.catch) started.catch(function() { /* the viewer can press play */ });
-      };
-      $scope.tourKeydown = function(event) {
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          $scope.closeTour();
-        } else if (event.key === 'Tab') {
-          var dialog = document.getElementById('tour-dialog');
-          var elements = dialog && dialog.querySelectorAll('button:not([disabled]), video[controls]');
-          if (!elements || !elements.length) return;
-          var first = elements[0], last = elements[elements.length - 1];
-          if (event.shiftKey && document.activeElement === first) {
-            event.preventDefault();
-            last.focus();
-          } else if (!event.shiftKey && document.activeElement === last) {
-            event.preventDefault();
-            first.focus();
-          }
-        }
       };
       // Choosing what to look up by starts a fresh lookup: the old value and results belong to the old type.
       $scope.useSearchType = function(type) {
@@ -399,20 +347,66 @@ angular.module('quoteManagement')
           return false;
         }
         $scope.sizeForm.error = '';
-        $scope.sizeForm.custom = null;
         rememberSize(n);
         if (n === $scope.pageSize) return true;
         $scope.pageSize = n;
         $scope.applyFilters();
         return true;
       };
-      $scope.applyCustomSize = function() {
-        var raw = $scope.sizeForm.custom;
-        if (raw === null || raw === undefined || raw === '') { $scope.sizeForm.error = 'Enter a whole number from 1 to ' + HOME_SIZE_MAX + '.'; return; }
-        if (!Number.isInteger(Number(raw))) { $scope.sizeForm.error = 'Enter a whole number from 1 to ' + HOME_SIZE_MAX + '.'; return; }
-        $scope.setPageSize(Number(raw));
-      };
       $scope.isPresetSize = function() { return $scope.sizeChoices.indexOf($scope.pageSize) !== -1; };
+      // The "Quotes to load" pop-up: circles sized by their number. Choosing one loads at once and closes the pop-up.
+      $scope.sizeForm.open = false;
+      $scope.toggleSizeMenu = function() { $scope.sizeForm.open ? $scope.closeSizeMenu() : $scope.openSizeMenu(); };
+      // The hero card clips what overflows it, so the pop-up is fixed to the screen and placed under the button.
+      function placeSizeMenu() {
+        var opener = document.getElementById('size-open');
+        if (!opener || window.innerWidth < 576) { $scope.sizeForm.pos = {}; return; }
+        var box = opener.getBoundingClientRect();
+        $scope.sizeForm.pos = { top: Math.round(box.bottom + 10) + 'px', right: Math.max(16, Math.round(window.innerWidth - box.right)) + 'px' };
+      }
+      function onViewportChange() { $scope.$evalAsync(placeSizeMenu); }
+      function watchViewport(on) {
+        var method = on ? 'addEventListener' : 'removeEventListener';
+        window[method]('resize', onViewportChange);
+        window[method]('scroll', onViewportChange, true);
+        // Escape closes the pop-up even before focus has moved into it.
+        document[method]('keydown', onEscape);
+      }
+      function onEscape(event) {
+        if (event.key === 'Escape' && $scope.sizeForm.open && !event.defaultPrevented) $scope.$evalAsync($scope.closeSizeMenu);
+      }
+      $scope.$on('$destroy', function() { watchViewport(false); });
+      $scope.openSizeMenu = function() {
+        placeSizeMenu();
+        watchViewport(true);
+        $scope.sizeForm.open = true;
+        $scope.sizeForm.draft = $scope.pageSize;
+        $scope.sizeForm.error = '';
+        $timeout(function() {
+          var target = document.querySelector('#size-pop .qm-dial-face');
+          if (target) target.focus({ preventScroll: true });
+        });
+      };
+      $scope.closeSizeMenu = function() {
+        watchViewport(false);
+        $scope.sizeForm.open = false;
+        $timeout(function() {
+          var opener = document.getElementById('size-open');
+          if (opener) opener.focus({ preventScroll: true });
+        });
+      };
+      $scope.sizeKeydown = function(event) {
+        if (event.key === 'Escape' && $scope.sizeForm.open) { event.preventDefault(); event.stopPropagation(); $scope.closeSizeMenu(); }
+      };
+      // The dial and its number box edit a draft; "Load" (or Enter) asks for it. A quick size loads at once.
+      $scope.setDraft = function(value) { $scope.sizeForm.draft = value; $scope.sizeForm.error = ''; };
+      $scope.commitDraft = function() { if ($scope.setPageSize($scope.sizeForm.draft)) $scope.closeSizeMenu(); };
+      function draftCount() {
+        var n = view.integer($scope.sizeForm.draft, null, 1);
+        return n === null || n > HOME_SIZE_MAX ? null : n;
+      }
+      // What the Load button says after "Load": the number, or nothing while the draft is not a usable number.
+      $scope.draftLabel = function() { var n = draftCount(); return n === null ? '' : String(n); };
 
       $scope.applyFilters = function() {
         $scope.currentPage = 0;

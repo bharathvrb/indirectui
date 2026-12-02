@@ -54,8 +54,10 @@
     <a href="#!/quotes" class="qm-nav-link" title="Home" ng-if="access.allows('listAll')" ng-class="{active: isActive('/quotes')}" ng-attr-aria-current="{{isActive('/quotes') ? 'page' : undefined}}"><i class="bi bi-house-door" aria-hidden="true"></i><span>Home</span><i class="bi bi-chevron-right qm-nav-arrow" aria-hidden="true"></i></a>
     <a href="#!/search" class="qm-nav-link" title="Search" ng-if="access.allows('search')" ng-class="{active: isActive('/search')}" ng-attr-aria-current="{{isActive('/search') ? 'page' : undefined}}"><i class="bi bi-search" aria-hidden="true"></i><span>Search</span><i class="bi bi-chevron-right qm-nav-arrow" aria-hidden="true"></i></a>
     <a href="#!/support-tickets" class="qm-nav-link" title="Sales Support Tickets" ng-if="access.allows('listAll')" ng-class="{active: isActive('/support-tickets')}" ng-attr-aria-current="{{isActive('/support-tickets') ? 'page' : undefined}}"><i class="bi bi-ticket-perforated" aria-hidden="true"></i><span>Sales Support Tickets</span><i class="bi bi-chevron-right qm-nav-arrow" aria-hidden="true"></i></a>
+    <button type="button" id="tour-open" class="qm-nav-link qm-nav-button" title="Watch tour" ng-click="openTour()" aria-haspopup="dialog"><i class="bi bi-play-circle" aria-hidden="true"></i><span>Watch tour</span><i class="bi bi-chevron-right qm-nav-arrow" aria-hidden="true"></i></button>
     <a ng-if="supportUrl" ng-href="{{supportUrl}}" class="qm-nav-link qm-support-link" target="_blank" rel="noopener noreferrer"><i class="bi bi-question-circle" aria-hidden="true"></i> Get support <i class="bi bi-arrow-up-right" aria-hidden="true"></i></a>
   </nav>
+  <qm-tour ng-if="!isLoginRoute"></qm-tour>
   <main id="main-content" class="app-content" tabindex="-1" qm-pointer-glow ng-cloak>
     <div class="alert alert-danger m-3" role="alert" ng-if="shellError">{{shellError}} <button class="btn btn-sm btn-outline-danger" ng-click="shellError = null">Dismiss</button></div>
     <div ng-view></div>
@@ -74,6 +76,9 @@
   <script src="app/components/shared/pointer-glow.directive.js"></script>
   <script src="app/components/shared/contact-card.component.js"></script>
   <script src="app/components/shared/tab-scroll.directive.js"></script>
+  <script src="app/components/shared/tour.component.js"></script>
+  <script src="app/components/shared/portal.directive.js"></script>
+  <script src="app/components/shared/dial.component.js"></script>
   <script src="app/components/login/login.controller.js"></script>
   <script src="app/components/access/access.controller.js"></script>
   <script src="app/components/embed/embed.controller.js"></script>

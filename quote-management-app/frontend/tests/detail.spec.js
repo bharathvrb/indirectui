@@ -247,7 +247,7 @@ describe('Unified quote detail workspace', function() {
     var panel = function(id) { scope.setTab(id); root.$digest(); return element[0].querySelector('#detail-panel-' + id); };
     var customer = panel('customer');
     expect(customer.querySelector('.qm-profile-name').textContent).toBe(scope.customer.customerName);
-    expect(customer.querySelectorAll('.qm-kv').length).toBe(scope.customerDetailFields.length);
+    expect(customer.querySelectorAll('.qm-fact').length).toBe(scope.customerFacts().length);
     expect(customer.querySelector('.qm-address')).not.toBeNull();
     expect(customer.querySelectorAll('qm-contact-card').length).toBe(scope.customerContacts.length);
     expect(panel('sites').querySelectorAll('.qm-site').length).toBe(scope.sites.length);
@@ -268,9 +268,18 @@ describe('Unified quote detail workspace', function() {
     expect(shown).not.toContain('tradingName');
     expect(shown.length + 2).toBe(scope.customerFields.length);
     scope.setTab('customer'); root.$digest();
-    var labels = Array.prototype.map.call(element[0].querySelectorAll('#detail-panel-customer .qm-profile .qm-kv dt'), function(dt) { return dt.textContent; });
-    expect(labels).toEqual(scope.customerDetailFields.map(function(field) { return field[1]; }));
+    var labels = Array.prototype.map.call(element[0].querySelectorAll('#detail-panel-customer .qm-profile .qm-fact-label'), function(dt) { return dt.textContent; });
+    // Only the fields QuoteData returned (an empty one is not shown), in the order of the field list.
+    expect(labels).toEqual(scope.customerFacts().map(function(field) { return field[1]; }));
     expect(element[0].querySelector('#detail-panel-customer .qm-profile .qm-tags')).toBeNull();
+    // A field the backend left empty is not shown at all, and nothing is grouped under invented headings.
+    var before = scope.customerFacts().length;
+    var keys = scope.customerFacts().slice(0, 2).map(function(field) { return field[0]; });
+    scope.customer[keys[0]] = ''; scope.customer[keys[1]] = null; root.$digest();
+    expect(scope.customerFacts().length).toBe(before - 2);
+    expect(element[0].querySelectorAll('#detail-panel-customer .qm-fact').length).toBe(before - 2);
+    expect(element[0].querySelector('#detail-panel-customer .qm-fact-title, #detail-panel-customer .qm-stat-strip')).toBeNull();
+    expect(element[0].querySelector('#detail-panel-customer .qm-fact-value').textContent).not.toBe('—');
     scope.customer.customerName = 'acme';
     expect(scope.customerInitial()).toBe('A');
     scope.customer.customerName = '';
