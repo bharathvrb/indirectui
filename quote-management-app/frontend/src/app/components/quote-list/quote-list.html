@@ -14,24 +14,24 @@
           </button>
           <div qm-portal ng-if="sizeForm.open" ng-keydown="sizeKeydown($event)">
             <div class="qm-pop-backdrop" ng-click="closeSizeMenu()" aria-hidden="true"></div>
-          <div id="size-pop" class="qm-size-pop" ng-style="sizeForm.pos" role="dialog" aria-labelledby="size-pop-title">
-            <p class="qm-size-pop-title" id="size-pop-title">How many quotes?</p>
-            <p class="qm-size-pop-sub">The newest first. Pick a number, or type your own.</p>
-            <div class="qm-bubbles" role="group" aria-label="Preset counts">
-              <button type="button" class="qm-bubble" ng-repeat="n in sizeChoices track by n" ng-class="{'is-active': pageSize === n}"
-                      ng-style="bubbleStyle(n)" aria-pressed="{{pageSize === n}}" ng-click="chooseSize(n)" ng-attr-aria-label="{{n}} quotes">
-                <span>{{n}}</span>
+            <div id="size-pop" class="qm-size-pop" ng-style="sizeForm.pos" role="dialog" aria-labelledby="size-pop-title">
+              <p class="qm-size-pop-title" id="size-pop-title">How many quotes?</p>
+              <p class="qm-size-pop-sub">Turn the dial, type a number, or pick a quick size.</p>
+              <qm-dial value="sizeForm.draft" min="1" max="sizeMax" marks="sizeChoices" label="Number of quotes to load" unit="quotes"
+                       on-change="setDraft(value)" on-commit="commitDraft()"></qm-dial>
+              <div class="qm-pagestack" aria-hidden="true">
+                <span class="qm-pagecard" ng-repeat="fill in draftPages() track by $index" ng-attr-style="--fill: {{fill}}"></span>
+              </div>
+              <p class="qm-pagestack-text">{{draftSummary()}}</p>
+              <div class="qm-quickpicks" role="group" aria-label="Quick sizes">
+                <button type="button" class="qm-quick" ng-repeat="n in sizeChoices track by n" ng-class="{'is-active': pageSize === n}"
+                        aria-pressed="{{pageSize === n}}" ng-click="chooseSize(n)">{{n}}</button>
+              </div>
+              <button type="button" id="size-load" class="btn btn-primary qm-size-load" ng-click="commitDraft()">
+                <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Load {{draftLabel()}}
               </button>
+              <p class="qm-size-note" id="size-pop-note" ng-class="{'is-error': sizeForm.error}" role="status">{{sizeForm.error || ('Loaded in one request, shown 25 to a page. Up to ' + sizeMax + '.')}}</p>
             </div>
-            <div class="qm-bubble-custom" ng-class="{'is-active': !isPresetSize()}">
-              <label for="home-size-custom" class="visually-hidden">Your own number of quotes, 1 to {{sizeMax}}</label>
-              <input id="home-size-custom" type="number" inputmode="numeric" min="1" max="{{sizeMax}}" step="1" autocomplete="off"
-                     placeholder="{{isPresetSize() ? 'Your own' : pageSize}}" ng-model="sizeForm.custom" ng-change="sizeForm.error = ''"
-                     ng-keydown="customKeydown($event)" ng-attr-aria-invalid="{{!!sizeForm.error}}" aria-describedby="size-pop-note">
-              <button type="button" class="qm-bubble-go" ng-click="applyCustomSize()" aria-label="Load this many quotes"><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
-            </div>
-            <p class="qm-size-note" id="size-pop-note" ng-class="{'is-error': sizeForm.error}" role="status">{{sizeForm.error || ('Loads that many in one request, shown 25 to a page. Up to ' + sizeMax + '.')}}</p>
-          </div>
           </div>
         </div>
         <button type="button" class="btn btn-primary qm-action-btn" ng-click="refresh()" ng-disabled="(lookupOnly || requireTerm) && !searchTerm" ng-if="listEnabled">

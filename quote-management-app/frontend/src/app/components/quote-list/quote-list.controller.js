@@ -61,7 +61,7 @@ angular.module('quoteManagement')
       $scope.sizeMax = HOME_SIZE_MAX;
       $scope.sizeChoices = [10, 25, 50, 75, 100].filter(function(n) { return n <= HOME_SIZE_MAX; });
       // One object, so the bar (inside an ng-if, a child scope) and this controller always share the same fields.
-      $scope.sizeForm = { custom: null, error: '' };
+      $scope.sizeForm = { draft: null, error: '' };
       function clampSize(value, fallback) {
         var n = view.integer(value, null, 1);
         return n === null ? fallback : Math.min(HOME_SIZE_MAX, n);
@@ -347,18 +347,11 @@ angular.module('quoteManagement')
           return false;
         }
         $scope.sizeForm.error = '';
-        $scope.sizeForm.custom = null;
         rememberSize(n);
         if (n === $scope.pageSize) return true;
         $scope.pageSize = n;
         $scope.applyFilters();
         return true;
-      };
-      $scope.applyCustomSize = function() {
-        var raw = $scope.sizeForm.custom;
-        if (raw === null || raw === undefined || raw === '') { $scope.sizeForm.error = 'Enter a whole number from 1 to ' + HOME_SIZE_MAX + '.'; return; }
-        if (!Number.isInteger(Number(raw))) { $scope.sizeForm.error = 'Enter a whole number from 1 to ' + HOME_SIZE_MAX + '.'; return; }
-        if ($scope.setPageSize(Number(raw))) $scope.closeSizeMenu();
       };
       $scope.isPresetSize = function() { return $scope.sizeChoices.indexOf($scope.pageSize) !== -1; };
       // The "Quotes to load" pop-up: circles sized by their number. Choosing one loads at once and closes the pop-up.
@@ -376,15 +369,21 @@ angular.module('quoteManagement')
         var method = on ? 'addEventListener' : 'removeEventListener';
         window[method]('resize', onViewportChange);
         window[method]('scroll', onViewportChange, true);
+        // Escape closes the pop-up even before focus has moved into it.
+        document[method]('keydown', onEscape);
+      }
+      function onEscape(event) {
+        if (event.key === 'Escape' && $scope.sizeForm.open && !event.defaultPrevented) $scope.$evalAsync($scope.closeSizeMenu);
       }
       $scope.$on('$destroy', function() { watchViewport(false); });
       $scope.openSizeMenu = function() {
         placeSizeMenu();
         watchViewport(true);
         $scope.sizeForm.open = true;
+        $scope.sizeForm.draft = $scope.pageSize;
         $scope.sizeForm.error = '';
         $timeout(function() {
-          var target = document.querySelector('#size-pop .qm-bubble.is-active') || document.querySelector('#size-pop .qm-bubble') || document.getElementById('home-size-custom');
+          var target = document.querySelector('#size-pop .qm-dial-face');
           if (target) target.focus({ preventScroll: true });
         });
       };
@@ -399,16 +398,29 @@ angular.module('quoteManagement')
       $scope.sizeKeydown = function(event) {
         if (event.key === 'Escape' && $scope.sizeForm.open) { event.preventDefault(); event.stopPropagation(); $scope.closeSizeMenu(); }
       };
-      // Enter in the number box loads it; it must not submit the filter form around the banner.
-      $scope.customKeydown = function(event) {
-        if (event.key === 'Enter') { event.preventDefault(); $scope.applyCustomSize(); }
+      // The dial and its number box edit a draft; "Load" (or Enter) asks for it. A quick size loads at once.
+      $scope.setDraft = function(value) { $scope.sizeForm.draft = value; $scope.sizeForm.error = ''; };
+      $scope.commitDraft = function() { if ($scope.setPageSize($scope.sizeForm.draft)) $scope.closeSizeMenu(); };
+      function draftCount() {
+        var n = view.integer($scope.sizeForm.draft, null, 1);
+        return n === null || n > HOME_SIZE_MAX ? null : n;
+      }
+      $scope.draftLabel = function() { var n = draftCount(); return n === null ? 'quotes' : n + (n === 1 ? ' quote' : ' quotes'); };
+      // One small card per page of 25 the draft would fill, the last one only as full as it is.
+      $scope.draftPages = function() {
+        var n = draftCount();
+        if (n === null) return [];
+        var cards = [];
+        for (var left = n; left > 0; left -= HOME_VIEW_SIZE) cards.push(Math.round(Math.min(1, left / HOME_VIEW_SIZE) * 100) / 100);
+        return cards;
+      };
+      $scope.draftSummary = function() {
+        var n = draftCount();
+        if (n === null) return 'Enter a whole number from 1 to ' + HOME_SIZE_MAX + '.';
+        var pages = Math.ceil(n / HOME_VIEW_SIZE);
+        return n + (n === 1 ? ' quote' : ' quotes') + ' · ' + (pages === 1 ? 'one page' : pages + ' pages of ' + HOME_VIEW_SIZE);
       };
       $scope.chooseSize = function(n) { if ($scope.setPageSize(n)) $scope.closeSizeMenu(); };
-      // A bigger number, a bigger circle (46 px for the smallest, 80 px for the largest).
-      $scope.bubbleStyle = function(n) {
-        var size = Math.round(46 + 34 * Math.min(1, Math.max(0, (n - 10) / 90)));
-        return { width: size + 'px', height: size + 'px' };
-      };
 
       $scope.applyFilters = function() {
         $scope.currentPage = 0;

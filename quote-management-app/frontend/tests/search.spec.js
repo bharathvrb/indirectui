@@ -811,14 +811,15 @@ describe('Unified quote search workspace', function() {
         expect(opener.querySelector('.qm-size-count').textContent).toBe('25');
         expect(document.querySelector('#size-pop')).toBeNull();
         angular.element(opener).triggerHandler('click'); root.$digest();
-        var buttons = Array.prototype.map.call(document.querySelectorAll('#size-pop .qm-bubble'), function(b) { return b.textContent.trim(); });
+        var buttons = Array.prototype.map.call(document.querySelectorAll('#size-pop .qm-quick'), function(b) { return b.textContent.trim(); });
         expect(buttons).toEqual(['10', '25', '50', '75', '100']);
-        expect(document.querySelector('#size-pop .qm-bubble.is-active').textContent.trim()).toBe('25');
-        // A bigger number is a bigger circle.
-        var widths = Array.prototype.map.call(document.querySelectorAll('#size-pop .qm-bubble'), function(b) { return parseInt(b.style.width, 10); });
-        expect(widths).toEqual(widths.slice().sort(function(x, y) { return x - y; }));
-        expect(widths[4]).toBeGreaterThan(widths[0]);
-        angular.element(document.querySelectorAll('#size-pop .qm-bubble')[2]).triggerHandler('click');
+        expect(document.querySelector('#size-pop .qm-quick.is-active').textContent.trim()).toBe('25');
+        var face = document.querySelector('#size-pop .qm-dial-face');
+        expect(face.getAttribute('role')).toBe('slider');
+        expect(face.getAttribute('aria-valuenow')).toBe('25');
+        expect(document.querySelector('#size-pop .qm-dial-input').value).toBe('25');
+        expect(document.querySelector('#size-pop .qm-pagestack-text').textContent).toContain('25 quotes · one page');
+        angular.element(document.querySelectorAll('#size-pop .qm-quick')[2]).triggerHandler('click');
         root.$digest(); timeout.flush();
         expect(document.querySelector('#size-pop')).toBeNull();
         expect(page.querySelector('#size-open .qm-size-count').textContent).toBe('50');
@@ -843,18 +844,18 @@ describe('Unified quote search workspace', function() {
         expect(lastRequest().size).toBe(25);
       });
 
-      it('loads a number typed in, and refuses anything that is not a whole number from 1 to the maximum', function() {
+      it('loads the number on the dial, and refuses anything that is not a whole number from 1 to the maximum', function() {
         start('QuoteListCtrl', '/quotes');
         resolve(0, fiftyRows(25), { totalElements: 277 });
         var before = requests.length;
         [0, 2.5, 101, -3, null, ''].forEach(function(bad) {
-          scope.sizeForm.custom = bad;
-          scope.applyCustomSize();
+          scope.setDraft(bad);
+          scope.commitDraft();
           expect(scope.sizeForm.error).toMatch(/whole number from 1 to 100/);
         });
         expect(requests.length).toBe(before);
-        scope.sizeForm.custom = 75;
-        scope.applyCustomSize();
+        scope.setDraft(75);
+        scope.commitDraft();
         timeout.flush();
         expect(scope.sizeForm.error).toBe('');
         expect(lastRequest().size).toBe(75);
@@ -862,27 +863,58 @@ describe('Unified quote search workspace', function() {
         expect(localStorage.getItem('omw-home-size')).toBe('75');
       });
 
-      it('shows the refusal and loads a valid number through the rendered bar (it sits inside an ng-if)', function() {
+      it('describes the draft as pages of 25, with one card per page', function() {
+        start('QuoteListCtrl', '/quotes');
+        scope.setDraft(75);
+        expect(scope.draftSummary()).toBe('75 quotes · 3 pages of 25');
+        expect(scope.draftPages()).toEqual([1, 1, 1]);
+        scope.setDraft(60);
+        expect(scope.draftPages()).toEqual([1, 1, 0.4]);
+        expect(scope.draftLabel()).toBe('60 quotes');
+        scope.setDraft(1);
+        expect(scope.draftSummary()).toBe('1 quote · one page');
+        scope.setDraft(500);
+        expect(scope.draftPages()).toEqual([]);
+        expect(scope.draftSummary()).toMatch(/whole number from 1 to 100/);
+      });
+
+      it('edits a draft through the rendered dial, and only the Load button asks the backend (it sits inside an ng-if)', function() {
         start('QuoteListCtrl', '/quotes');
         resolve(0, fiftyRows(25), { totalElements: 277, size: 25, totalPages: 12 });
         var page = mount();
         angular.element(page.querySelector('#size-open')).triggerHandler('click'); root.$digest();
-        function submit(value) {
-          angular.element(document.querySelector('#home-size-custom')).val(value).triggerHandler('input');
-          root.$digest();
-          angular.element(document.querySelector('.qm-bubble-go')).triggerHandler('click');
+        function type(value) {
+          angular.element(document.querySelector('.qm-dial-input')).val(value).triggerHandler('input');
           root.$digest();
         }
-        submit('500');
+        type('500');
+        angular.element(document.querySelector('#size-load')).triggerHandler('click'); root.$digest();
         var note = document.querySelector('#size-pop-note');
         expect(note.textContent).toMatch(/whole number from 1 to 100/);
         expect(note.classList.contains('is-error')).toBe(true);
-        expect(document.querySelector('#home-size-custom').getAttribute('aria-invalid')).toBe('true');
         expect(requests.length).toBe(1);
-        submit('60'); timeout.flush();
+        type('60');
+        expect(document.querySelector('#size-pop .qm-pagestack-text').textContent).toContain('60 quotes · 3 pages of 25');
+        expect(document.querySelector('#size-load').textContent).toContain('Load 60 quotes');
+        expect(requests.length).toBe(1); // turning the dial or typing asks for nothing
+        angular.element(document.querySelector('#size-load')).triggerHandler('click'); root.$digest(); timeout.flush();
         expect(lastRequest().size).toBe(60);
         expect(document.querySelector('#size-pop')).toBeNull(); // loaded, so the pop-up closed
         expect(page.querySelector('#size-open .qm-size-count').textContent).toBe('60');
+      });
+
+      it('closes the pop-up on Escape pressed anywhere, and returns focus to its button', function() {
+        start('QuoteListCtrl', '/quotes');
+        resolve(0, fiftyRows(25), { totalElements: 277 });
+        var page = mount();
+        document.body.appendChild(page);
+        angular.element(page.querySelector('#size-open')).triggerHandler('click'); root.$digest();
+        expect(document.querySelector('#size-pop')).not.toBeNull();
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        root.$digest(); timeout.flush();
+        expect(document.querySelector('#size-pop')).toBeNull();
+        expect(document.activeElement).toBe(page.querySelector('#size-open'));
+        page.remove();
       });
 
       it('honours APP_CONFIG.homePageSize and homePageSizeMax', function() {
