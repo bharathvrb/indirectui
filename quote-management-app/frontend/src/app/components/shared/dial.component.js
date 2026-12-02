@@ -27,7 +27,6 @@ angular.module('quoteManagement')
       '    </svg>',
       '    <div class="qm-dial-centre" aria-hidden="true">',
       '      <span class="qm-dial-value">{{$ctrl.shown()}}</span>',
-      '      <span class="qm-dial-unit">{{$ctrl.unit}}</span>',
       '    </div>',
       '  </div>',
       '</div>'

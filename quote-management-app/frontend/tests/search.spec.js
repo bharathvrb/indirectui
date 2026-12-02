@@ -821,13 +821,12 @@ describe('Unified quote search workspace', function() {
         expect(face.getAttribute('role')).toBe('slider');
         expect(face.getAttribute('aria-valuenow')).toBe('25');
         expect(document.querySelector('#size-pop .qm-dial-value').textContent).toBe('25');
-        expect(document.querySelector('#size-pop .qm-pagestack-text').textContent).toContain('25 quotes · one page');
         // The dial is the only way to choose: no quick sizes and no number box.
-        expect(document.querySelector('#size-pop .qm-quick, #size-pop input')).toBeNull();
+        expect(document.querySelector('#size-pop .qm-quick, #size-pop input, #size-pop .qm-pagestack, #size-pop .qm-size-pop-sub')).toBeNull();
+        expect(document.querySelector('#size-pop-note')).toBeNull(); // a note appears only to refuse a number
         press('PageUp'); press('PageUp'); press('PageUp'); press('PageUp'); press('PageUp');
         expect(document.querySelector('#size-pop .qm-dial-value').textContent).toBe('75');
-        expect(document.querySelector('#size-pop .qm-pagestack-text').textContent).toContain('75 quotes · 3 pages of 25');
-        expect(document.querySelector('#size-load').textContent).toContain('Load 75 quotes');
+        expect(document.querySelector('#size-load').textContent).toContain('Load 75');
         expect(requests.length).toBe(1); // turning the dial asks for nothing
         angular.element(document.querySelector('#size-load')).triggerHandler('click');
         root.$digest(); timeout.flush();
@@ -873,19 +872,13 @@ describe('Unified quote search workspace', function() {
         expect(localStorage.getItem('omw-home-size')).toBe('75');
       });
 
-      it('describes the draft as pages of 25, with one card per page', function() {
+      it('says what Load will ask for, and nothing while the draft is not a usable number', function() {
         start('QuoteListCtrl', '/quotes');
         scope.setDraft(75);
-        expect(scope.draftSummary()).toBe('75 quotes · 3 pages of 25');
-        expect(scope.draftPages()).toEqual([1, 1, 1]);
-        scope.setDraft(60);
-        expect(scope.draftPages()).toEqual([1, 1, 0.4]);
-        expect(scope.draftLabel()).toBe('60 quotes');
+        expect(scope.draftLabel()).toBe('75');
         scope.setDraft(1);
-        expect(scope.draftSummary()).toBe('1 quote · one page');
-        scope.setDraft(500);
-        expect(scope.draftPages()).toEqual([]);
-        expect(scope.draftSummary()).toMatch(/whole number from 1 to 100/);
+        expect(scope.draftLabel()).toBe('1');
+        [500, 0, 2.5, null].forEach(function(bad) { scope.setDraft(bad); expect(scope.draftLabel()).toBe(''); });
       });
 
       it('keeps the dial inside 1 to the maximum, and Load asks for exactly that', function() {
@@ -895,12 +888,10 @@ describe('Unified quote search workspace', function() {
         angular.element(page.querySelector('#size-open')).triggerHandler('click'); root.$digest();
         press('End'); press('ArrowUp');
         expect(document.querySelector('#size-pop .qm-dial-value').textContent).toBe('100');
-        expect(document.querySelector('#size-pop .qm-pagestack-text').textContent).toContain('100 quotes · 4 pages of 25');
         press('Home'); press('ArrowDown');
         expect(document.querySelector('#size-pop .qm-dial-value').textContent).toBe('1');
-        expect(document.querySelector('#size-pop .qm-pagestack-text').textContent).toContain('1 quote · one page');
         press('End'); press('PageDown');
-        expect(document.querySelector('#size-load').textContent).toContain('Load 90 quotes');
+        expect(document.querySelector('#size-load').textContent).toContain('Load 90');
         expect(requests.length).toBe(1);
         press('Enter');
         timeout.flush();

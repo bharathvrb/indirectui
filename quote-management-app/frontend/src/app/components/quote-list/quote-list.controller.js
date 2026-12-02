@@ -405,21 +405,8 @@ angular.module('quoteManagement')
         var n = view.integer($scope.sizeForm.draft, null, 1);
         return n === null || n > HOME_SIZE_MAX ? null : n;
       }
-      $scope.draftLabel = function() { var n = draftCount(); return n === null ? 'quotes' : n + (n === 1 ? ' quote' : ' quotes'); };
-      // One small card per page of 25 the draft would fill, the last one only as full as it is.
-      $scope.draftPages = function() {
-        var n = draftCount();
-        if (n === null) return [];
-        var cards = [];
-        for (var left = n; left > 0; left -= HOME_VIEW_SIZE) cards.push(Math.round(Math.min(1, left / HOME_VIEW_SIZE) * 100) / 100);
-        return cards;
-      };
-      $scope.draftSummary = function() {
-        var n = draftCount();
-        if (n === null) return 'Enter a whole number from 1 to ' + HOME_SIZE_MAX + '.';
-        var pages = Math.ceil(n / HOME_VIEW_SIZE);
-        return n + (n === 1 ? ' quote' : ' quotes') + ' · ' + (pages === 1 ? 'one page' : pages + ' pages of ' + HOME_VIEW_SIZE);
-      };
+      // What the Load button says after "Load": the number, or nothing while the draft is not a usable number.
+      $scope.draftLabel = function() { var n = draftCount(); return n === null ? '' : String(n); };
 
       $scope.applyFilters = function() {
         $scope.currentPage = 0;

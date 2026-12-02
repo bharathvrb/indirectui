@@ -1152,14 +1152,8 @@ body.is-login .app-topbar .qm-topbar-actions { margin-left: auto; }
 .qm-dial-handle-dot { fill: #fff; stroke: var(--qm-primary); stroke-width: 5; filter: drop-shadow(0 3px 5px rgba(10, 15, 28, .3)); }
 .qm-dial-centre { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; pointer-events: none; }
 .qm-dial-value { color: var(--qm-text); font-family: var(--qm-display); font-size: 3rem; font-weight: 800; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
-.qm-dial-unit { margin-top: 4px; color: var(--qm-muted); font-size: var(--fs-label); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 @media (prefers-reduced-motion: reduce) { .qm-dial-handle { transition: none; } }
-/* One card per page of 25 that the number would fill */
-.qm-pagestack { display: flex; justify-content: center; align-items: flex-end; gap: 7px; height: 38px; margin-top: 4px; }
-.qm-pagecard { position: relative; width: 26px; height: 34px; overflow: hidden; border: 2px solid var(--qm-border-strong); border-radius: 7px; background: var(--qm-surface-soft); animation: pop .25s var(--qm-ease) both; }
-.qm-pagecard::after { content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--fill, 1) * 100%); background: var(--qm-gradient); opacity: .9; }
-.qm-pagestack-text { margin: 6px 0 14px; text-align: center; color: var(--qm-text-soft); font-size: var(--fs-sm); font-weight: 600; font-variant-numeric: tabular-nums; }
-.qm-size-load { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; border-radius: 14px; font-weight: 700; }
+.qm-size-load { display: flex; margin-top: 10px; align-items: center; justify-content: center; width: 100%; min-height: 44px; border-radius: 14px; font-weight: 700; }
 .qm-size-note { margin: 10px 4px 0; text-align: center; color: var(--qm-muted); font-size: var(--fs-sm); }
 .qm-size-note.is-error { color: var(--qm-red-text); font-weight: 600; }
 @keyframes pop-in { from { opacity: 0; transform: translateY(-6px) scale(.96); } }
