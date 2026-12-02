@@ -1136,7 +1136,6 @@ body.is-login .app-topbar .qm-topbar-actions { margin-left: auto; }
 .qm-size-custom input::placeholder { color: var(--qm-faint); font-weight: 500; }
 .qm-size-note { margin-left: auto; font-size: var(--fs-sm); color: var(--qm-muted); }
 .qm-size-note.is-error { color: var(--qm-red-text); font-weight: 600; }
-.qm-load-more { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 14px; margin-top: 14px; }
 @media (max-width: 767.98px) { .qm-size-note { margin-left: 0; flex-basis: 100%; } }
 
 /* Phones: 16px form text stops iOS from zooming in when a field is focused. */

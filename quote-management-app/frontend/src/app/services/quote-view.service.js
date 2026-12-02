@@ -237,6 +237,7 @@ angular.module('quoteManagement')
       integer: integer,
       readPage: readPage,
       createLoader: createLoader,
+      summary: summary,
       dateOnly: dateOnly,
       dateInput: dateInput,
       stateLabel: stateLabel,
