@@ -458,7 +458,7 @@ describe('Unified quote search workspace', function() {
     });
 
     it('send what was typed once it is committed, matched to the spelling QuoteData uses, and drop it when cleared', function() {
-      start('QuoteListCtrl', '/quotes');
+      start('QuoteListCtrl', '/quotes', {}); // without a page mode the filters are sent to the backend (Home filters locally)
       resolve(0, [{ quoteRequestId: 'Q-1', category: 'Disconnect', channelType: 'DIRECT', designStatus: 'IN_DESIGN', state: 'FAILURE' }]);
       mount();
       type('quote-state', 'failed');
@@ -480,7 +480,7 @@ describe('Unified quote search workspace', function() {
     });
 
     it('always start from page 0 with 25 rows, whatever filter is committed', function() {
-      start('QuoteListCtrl', '/quotes');
+      start('QuoteListCtrl', '/quotes', {});
       resolve(0, [{ quoteRequestId: 'Q-1' }]);
       mount();
       type('quote-state', 'COMPLETED');
@@ -584,7 +584,7 @@ describe('Unified quote search workspace', function() {
   });
 
   it('ignores a stale failure and does not finish a newer loading state', function() {
-    start();
+    start('QuoteListCtrl', '/quotes', {});
     scope.filters.state = 'COMPLETED';
     scope.applyFilters();
     requests[0].deferred.reject({ status: 500, data: { trackingId: 'OLD' } });
@@ -596,7 +596,7 @@ describe('Unified quote search workspace', function() {
   });
 
   it('debounces free text by 300 ms and commits the latest value once', function() {
-    start();
+    start('QuoteListCtrl', '/quotes', {});
     scope.searchTerm = 'first';
     scope.onSearchChange();
     timeout.flush(200);
@@ -613,7 +613,7 @@ describe('Unified quote search workspace', function() {
   });
 
   it('combines a pending text edit and filter change into one committed request', function() {
-    start();
+    start('QuoteListCtrl', '/quotes', {});
     scope.searchTerm = 'Customer';
     scope.onSearchChange();
     scope.filters.state = 'FAILED';
@@ -637,7 +637,7 @@ describe('Unified quote search workspace', function() {
   });
 
   it('does not commit draft search text when an older page finishes loading', function() {
-    start();
+    start('QuoteListCtrl', '/quotes', {});
     scope.searchTerm = 'draft';
     scope.onSearchChange();
     resolve(0, [{ quoteRequestId: 'Q-1' }]);
@@ -649,7 +649,7 @@ describe('Unified quote search workspace', function() {
   });
 
   it('does not erase pending text on a local URL update', function() {
-    start();
+    start('QuoteListCtrl', '/quotes', {});
     scope.filters.state = 'FAILED';
     scope.applyFilters();
     scope.searchTerm = 'typed before digest';
@@ -689,7 +689,7 @@ describe('Unified quote search workspace', function() {
   });
 
   it('rejects invalid URL dates and preserves local calendar boundaries for valid dates', function() {
-    start('QuoteListCtrl', '/quotes?fromDate=2026-02-31');
+    start('QuoteListCtrl', '/quotes?fromDate=2026-02-31', {});
     expect(requests.length).toBe(0);
     expect(scope.validationError).toContain('valid created dates');
     scope.filters.fromDate = new Date(2026, 4, 1);
@@ -703,7 +703,7 @@ describe('Unified quote search workspace', function() {
   });
 
   it('restores URL date inputs as local Date models without ngModel errors or timezone shifts', function() {
-    start('QuoteListCtrl', '/quotes?fromDate=2026-05-01&toDate=2026-05-12');
+    start('QuoteListCtrl', '/quotes?fromDate=2026-05-01&toDate=2026-05-12', {});
     element = compile(templates[templatePaths[1]])(scope);
     expect(function() { root.$digest(); }).not.toThrow();
     expect(scope.filters.fromDate instanceof Date).toBe(true);
@@ -882,30 +882,74 @@ describe('Unified quote search workspace', function() {
         expect(scope.setPageSize(60)).toBe(true);
       });
 
-      it('offers Load more only after a full page with more behind it, in steps of 25 up to the maximum', function() {
-        start('QuoteListCtrl', '/quotes');
-        expect(scope.canLoadMore()).toBe(false);
-        resolve(0, fiftyRows(25), { totalElements: 277, size: 25, totalPages: 12 });
-        expect(scope.canLoadMore()).toBe(true);
-        expect(scope.moreStep()).toBe(25);
-        var page = mount();
-        angular.element(page.querySelector('#load-more')).triggerHandler('click');
-        root.$digest(); timeout.flush();
-        expect(lastRequest().size).toBe(50);
-        resolve(1, fiftyRows(50), { totalElements: 277, size: 50, totalPages: 6 });
-        scope.loadMore(); timeout.flush();
+      it('loads exactly the chosen number once, shows them 25 to a page, and has no Load more', function() {
+        start('QuoteListCtrl', '/quotes?size=75');
         expect(lastRequest().size).toBe(75);
-        resolve(2, fiftyRows(75), { totalElements: 277, size: 75, totalPages: 4 });
-        scope.loadMore(); timeout.flush();
-        expect(lastRequest().size).toBe(100);
-        resolve(3, fiftyRows(100), { totalElements: 277, size: 100, totalPages: 3 });
-        expect(scope.canLoadMore()).toBe(false);
+        expect(requests.length).toBe(1);
+        resolve(0, fiftyRows(75), { totalElements: 277, size: 75, totalPages: 4 });
+        expect(scope.totalElements).toBe(75);
+        expect(scope.totalPages).toBe(3);
+        expect(scope.quotes.length).toBe(25);
+        expect(scope.kpis.total).toBe(75);
+        var page = mount();
+        expect(page.querySelector('#load-more')).toBeNull();
+        expect(page.querySelector('quote-table').textContent).toMatch(/1–25 of 75/);
+        scope.goToPage(2);
+        root.$digest();
+        expect(scope.currentPage).toBe(2);
+        expect(scope.quotes.map(function(q) { return q.quoteRequestId; })).toEqual(fiftyRows(75).slice(50).map(function(q) { return q.quoteRequestId; }));
+        expect(requests.length).toBe(1); // paging is local
+        scope.goToPage(3); // past the end: ignored
+        expect(scope.currentPage).toBe(2);
       });
 
-      it('does not offer Load more when the backend has no more quotes', function() {
+      it('filters the loaded quotes without a new request, from page 1, and counts only the matches', function() {
+        start('QuoteListCtrl', '/quotes?size=50');
+        var rows = fiftyRows(50).map(function(q, i) { q.state = i % 5 === 0 ? 'FAILED' : 'COMPLETED'; q.createdAt = '2026-05-' + (i < 10 ? '0' + i : i % 28 + 1 < 10 ? '0' + (i % 28 + 1) : String(i % 28 + 1)) + 'T10:00:00'; return q; });
+        resolve(0, rows, { totalElements: 500, size: 50, totalPages: 10 });
+        scope.goToPage(1);
+        scope.filters.state = 'failed';
+        scope.applyFilters();
+        root.$digest();
+        expect(requests.length).toBe(1);
+        expect(scope.filters.state).toBe('FAILED');
+        expect(scope.currentPage).toBe(0);
+        expect(scope.totalElements).toBe(10);
+        expect(scope.totalPages).toBe(1);
+        expect(scope.quotes.length).toBe(10);
+        expect(scope.kpis).toEqual({ total: 10, received: 0, failed: 10, inProgress: 0, completed: 0, other: 0 });
+        expect(location.search().state).toBe('FAILED');
+        scope.clearFilters();
+        root.$digest();
+        expect(requests.length).toBe(1);
+        expect(scope.totalElements).toBe(50);
+        expect(scope.quotes.length).toBe(25);
+      });
+
+      it('filters by created date on the loaded quotes', function() {
         start('QuoteListCtrl', '/quotes');
-        resolve(0, fiftyRows(25), { totalElements: 25, size: 25, totalPages: 1 });
-        expect(scope.canLoadMore()).toBe(false);
+        resolve(0, [{ quoteRequestId: 'A', createdAt: '2026-05-01T10:00:00' }, { quoteRequestId: 'B', createdAt: '2026-05-10T23:30:00' }, { quoteRequestId: 'C', createdAt: '2026-05-20T01:00:00' }, { quoteRequestId: 'D', createdAt: null }]);
+        scope.filters.fromDate = new Date(2026, 4, 5);
+        scope.filters.toDate = new Date(2026, 4, 10);
+        scope.applyFilters(); root.$digest();
+        expect(requests.length).toBe(1);
+        expect(scope.quotes.map(function(q) { return q.quoteRequestId; })).toEqual(['B']);
+      });
+
+      it('asks the backend again only for Refresh or a new count, and keeps the filters across both', function() {
+        start('QuoteListCtrl', '/quotes');
+        resolve(0, [{ quoteRequestId: 'A', state: 'FAILED' }, { quoteRequestId: 'B', state: 'COMPLETED' }]);
+        scope.filters.state = 'FAILED'; scope.applyFilters(); root.$digest();
+        expect(requests.length).toBe(1);
+        scope.refresh(); root.$digest();
+        expect(requests.length).toBe(2);
+        expect(lastRequest()).toEqual({ page: 0, size: 25, sort: 'createdAt,desc' });
+        resolve(1, [{ quoteRequestId: 'A', state: 'FAILED' }, { quoteRequestId: 'B', state: 'COMPLETED' }, { quoteRequestId: 'C', state: 'FAILED' }]);
+        expect(scope.quotes.map(function(q) { return q.quoteRequestId; })).toEqual(['A', 'C']);
+        scope.setPageSize(50); timeout.flush();
+        expect(requests.length).toBe(3);
+        expect(lastRequest().size).toBe(50);
+        expect(lastRequest().state).toBeUndefined();
       });
 
       it('leaves the Search page alone: no bar there, and its own size handling', function() {
@@ -992,52 +1036,65 @@ describe('Unified quote search workspace', function() {
       expect(page.querySelector('#quote-category').value).toBe(CATEGORY);
     });
 
-    it('is the starting value of the Category box only: whatever is typed there is what is sent', function() {
+    it('is sent with the one request that loads the quotes; the Category box then filters them here', function() {
       start('QuoteListCtrl', '/quotes');
-      resolve(0, [{ quoteRequestId: 'A', category: CATEGORY }]);
+      expect(requests[0].params).toEqual({ page: 0, size: 25, sort: 'createdAt,desc', category: CATEGORY });
+      resolve(0, [{ quoteRequestId: 'A', category: CATEGORY, state: 'FAILED' }, { quoteRequestId: 'B', category: CATEGORY, state: 'COMPLETED' }]);
       scope.filters.state = 'FAILED';
       scope.applyFilters(); root.$digest();
-      expect(requests[1].params).toEqual({ page: 0, size: 25, sort: 'createdAt,desc', category: CATEGORY, state: 'FAILED' });
+      expect(requests.length).toBe(1); // narrowing the loaded quotes asks the backend for nothing
+      expect(scope.quotes.length).toBe(1);
       scope.filters.category = 'Disconnect';
       scope.applyFilters(); root.$digest();
-      expect(requests[2].params.category).toBe('Disconnect');
+      expect(requests.length).toBe(1);
+      expect(scope.quotes.length).toBe(0);
       scope.filters.category = '';
       scope.applyFilters(); root.$digest();
-      expect(requests[3].params.category).toBeUndefined();
+      expect(requests.length).toBe(1);
+      expect(scope.quotes.length).toBe(1);
     });
 
-    it('is not added when the address already holds a search or any filter', function() {
-      ['/quotes?state=FAILED', '/quotes?category=Disconnect', '/quotes?designStatus=IN_DESIGN', '/quotes?fromDate=2026-01-01',
-       '/quotes?channelType=DIRECT'].forEach(function(url) {
+    it('is not applied a second time to the loaded quotes, since the request already asked for it', function() {
+      start('QuoteListCtrl', '/quotes');
+      resolve(0, [{ quoteRequestId: 'A', category: 'enterprise multi-site ' }, { quoteRequestId: 'B', category: null }]);
+      expect(scope.filters.category).toBe(CATEGORY);
+      expect(scope.quotes.length).toBe(2);
+    });
+
+    it('still scopes the one request when the address holds a filter; that filter is applied to the loaded quotes', function() {
+      ['/quotes?state=FAILED', '/quotes?designStatus=IN_DESIGN', '/quotes?fromDate=2026-01-01', '/quotes?channelType=DIRECT'].forEach(function(url) {
         requests.length = 0;
         start('QuoteListCtrl', url);
         expect(requests.length).toBe(1);
-        expect(requests[0].params.category).toBe(url === '/quotes?category=Disconnect' ? 'Disconnect' : undefined);
+        expect(requests[0].params).toEqual({ page: 0, size: 25, sort: 'createdAt,desc', category: CATEGORY });
         scope.$destroy();
       });
     });
 
-    it('can be cleared or changed, and stays cleared when the address comes back without it', function() {
+    it('can be cleared or changed without asking the backend, and stays cleared when the address comes back without it', function() {
       start('QuoteListCtrl', '/quotes');
       resolve(0, [{ quoteRequestId: 'A', category: CATEGORY }]);
       scope.clearFilters();
       root.$digest();
-      expect(requests.length).toBe(2);
-      expect(requests[1].params.category).toBeUndefined();
+      expect(requests.length).toBe(1);
       expect(scope.filters.category).toBe('');
+      expect(scope.quotes.length).toBe(1);
       scope.filters.category = 'Disconnect';
       scope.applyFilters();
       root.$digest();
-      expect(requests[2].params.category).toBe('Disconnect');
+      expect(requests.length).toBe(1);
+      expect(scope.quotes.length).toBe(0);
       var withCategory = location.url();
       location.search({ page: 0, size: 25 });
       root.$digest();
-      expect(requests.length).toBe(4);
-      expect(requests[3].params.category).toBeUndefined();
+      expect(requests.length).toBe(1);
       expect(scope.filters.category).toBe('');
+      expect(scope.quotes.length).toBe(1);
       location.url(withCategory);
       root.$digest();
-      expect(requests[4].params.category).toBe('Disconnect');
+      expect(requests.length).toBe(1);
+      expect(scope.filters.category).toBe('Disconnect');
+      expect(scope.quotes.length).toBe(0);
     });
 
     it('is left out when the setting is blank, on Search, and when the default list is off', function() {
@@ -1086,7 +1143,7 @@ describe('Unified quote search workspace', function() {
       // The server says 277 quotes match; only these 5 are on screen.
       resolve(0, [{ quoteRequestId: 'A', state: 'FAILED' }, { quoteRequestId: 'B', state: 'COMPLETED' }, { quoteRequestId: 'C', state: 'IN_PROGRESS' },
         { quoteRequestId: 'D', state: 'FAILED' }, { quoteRequestId: 'E', state: 'RECEIVED' }], { totalElements: 277, totalPages: 56 });
-      expect(scope.totalElements).toBe(277);
+      expect(scope.totalElements).toBe(5); // Home counts what it loaded, whatever the server says it holds
       expect(scope.kpis).toEqual({ total: 5, received: 1, failed: 2, inProgress: 1, completed: 1, other: 0 });
       element = compile(templates[templatePaths[1]])(scope);
       root.$digest();
@@ -1122,7 +1179,7 @@ describe('Unified quote search workspace', function() {
       var rows = [];
       for (var i = 0; i < 25; i++) rows.push({ quoteRequestId: 'Q-' + i, state: states[i % 5] });
       resolve(0, rows, { totalElements: 277, size: 25, totalPages: 12 });
-      expect(scope.totalElements).toBe(277);
+      expect(scope.totalElements).toBe(25);
       expect(scope.pageSize).toBe(25);
       expect(scope.kpis).toEqual({ total: 25, received: 5, failed: 5, inProgress: 5, completed: 5, other: 5 });
       element = compile(templates[templatePaths[1]])(scope);
