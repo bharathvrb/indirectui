@@ -420,7 +420,6 @@ angular.module('quoteManagement')
         var pages = Math.ceil(n / HOME_VIEW_SIZE);
         return n + (n === 1 ? ' quote' : ' quotes') + ' · ' + (pages === 1 ? 'one page' : pages + ' pages of ' + HOME_VIEW_SIZE);
       };
-      $scope.chooseSize = function(n) { if ($scope.setPageSize(n)) $scope.closeSizeMenu(); };
 
       $scope.applyFilters = function() {
         $scope.currentPage = 0;

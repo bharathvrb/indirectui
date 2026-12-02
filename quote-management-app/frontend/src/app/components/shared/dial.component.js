@@ -1,6 +1,6 @@
 'use strict';
 
-// A rotary dial for choosing a whole number: drag the handle round the ring, press the arrow keys, or type in the middle.
+// A rotary dial for choosing a whole number: drag the handle round the ring or press the arrow keys.
 // The value is held by the parent (value in, onChange out), so the dial only ever shows what it is given.
 // It is a slider for assistive technology: role="slider" with aria-valuemin/max/now, arrows, Page Up/Down, Home and End.
 angular.module('quoteManagement')
@@ -25,21 +25,18 @@ angular.module('quoteManagement')
       '        <circle class="qm-dial-handle-halo" r="19"/><circle class="qm-dial-handle-dot" r="11"/>',
       '      </g>',
       '    </svg>',
-      '    <div class="qm-dial-centre">',
-      '      <label class="visually-hidden" for="{{$ctrl.inputId}}">{{$ctrl.label}}</label>',
-      '      <input class="qm-dial-input" id="{{$ctrl.inputId}}" type="number" inputmode="numeric" step="1" autocomplete="off"',
-      '             ng-model="$ctrl.model" ng-model-options="{ getterSetter: true }" ng-keydown="$ctrl.inputKeydown($event)">',
+      '    <div class="qm-dial-centre" aria-hidden="true">',
+      '      <span class="qm-dial-value">{{$ctrl.shown()}}</span>',
       '      <span class="qm-dial-unit">{{$ctrl.unit}}</span>',
       '    </div>',
       '  </div>',
       '</div>'
     ].join('\n'),
-    controller: ['$element', '$scope', '$attrs', function($element, $scope, $attrs) {
+    controller: ['$element', '$scope', function($element, $scope) {
       var ctrl = this;
       var CENTRE = 110, RADIUS = 88, START = 135, SWEEP = 270;
       var dragging = false;
       var face = null;
-      ctrl.inputId = 'qm-dial-input-' + $scope.$id;
 
       function num(v, fallback) { return typeof v === 'number' && isFinite(v) ? v : fallback; }
       function lo() { return num(ctrl.min, 1); }
@@ -72,30 +69,15 @@ angular.module('quoteManagement')
         return clamp(Math.round(lo() + (relative / SWEEP) * (hi() - lo())));
       };
 
-      // The number in the middle: typed text goes to the parent as it is (a number, or nothing when the box is cleared).
-      ctrl.model = function(next) {
-        if (arguments.length) {
-          ctrl.onChange({ value: typeof next === 'number' && isFinite(next) ? next : null });
-          return undefined;
-        }
-        return num(ctrl.value, null);
-      };
       function set(v) { ctrl.onChange({ value: clamp(Math.round(v)) }); }
 
       ctrl.keydown = function(event) {
-        if (event.target && event.target.tagName === 'INPUT') return;
         var steps = { ArrowUp: 1, ArrowRight: 1, ArrowDown: -1, ArrowLeft: -1, PageUp: 10, PageDown: -10 };
         if (steps.hasOwnProperty(event.key)) { event.preventDefault(); set(ctrl.shown() + steps[event.key]); }
         else if (event.key === 'Home') { event.preventDefault(); set(lo()); }
         else if (event.key === 'End') { event.preventDefault(); set(hi()); }
         else if (event.key === 'Enter') { event.preventDefault(); ctrl.onCommit(); }
       };
-      ctrl.inputKeydown = function(event) {
-        if (event.key === 'Enter') { event.preventDefault(); ctrl.onCommit(); }
-        else if (event.key === 'ArrowUp' || event.key === 'ArrowDown') { /* the number box steps by itself */ }
-        event.stopPropagation();
-      };
-
       function pointer(event) {
         var box = face.getBoundingClientRect();
         if (!box.width) return;

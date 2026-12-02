@@ -16,17 +16,13 @@
             <div class="qm-pop-backdrop" ng-click="closeSizeMenu()" aria-hidden="true"></div>
             <div id="size-pop" class="qm-size-pop" ng-style="sizeForm.pos" role="dialog" aria-labelledby="size-pop-title">
               <p class="qm-size-pop-title" id="size-pop-title">How many quotes?</p>
-              <p class="qm-size-pop-sub">Turn the dial, type a number, or pick a quick size.</p>
+              <p class="qm-size-pop-sub">Turn the dial to choose. The newest quotes load first.</p>
               <qm-dial value="sizeForm.draft" min="1" max="sizeMax" marks="sizeChoices" label="Number of quotes to load" unit="quotes"
                        on-change="setDraft(value)" on-commit="commitDraft()"></qm-dial>
               <div class="qm-pagestack" aria-hidden="true">
                 <span class="qm-pagecard" ng-repeat="fill in draftPages() track by $index" ng-attr-style="--fill: {{fill}}"></span>
               </div>
               <p class="qm-pagestack-text">{{draftSummary()}}</p>
-              <div class="qm-quickpicks" role="group" aria-label="Quick sizes">
-                <button type="button" class="qm-quick" ng-repeat="n in sizeChoices track by n" ng-class="{'is-active': pageSize === n}"
-                        aria-pressed="{{pageSize === n}}" ng-click="chooseSize(n)">{{n}}</button>
-              </div>
               <button type="button" id="size-load" class="btn btn-primary qm-size-load" ng-click="commitDraft()">
                 <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Load {{draftLabel()}}
               </button>

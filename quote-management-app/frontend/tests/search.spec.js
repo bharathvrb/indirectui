@@ -801,7 +801,13 @@ describe('Unified quote search workspace', function() {
       function lastRequest() { return requests[requests.length - 1].params; }
       function fiftyRows(n) { var rows = []; for (var i = 0; i < n; i++) rows.push({ quoteRequestId: 'Q-' + i, state: 'COMPLETED' }); return rows; }
 
-      it('starts at 25, loads a preset from the bar and remembers it for the next visit', function() {
+      function press(key) {
+        var face = document.querySelector('#size-pop .qm-dial-face');
+        angular.element(face).triggerHandler({ type: 'keydown', key: key, target: face, preventDefault: function() {} });
+        root.$digest();
+      }
+
+      it('starts at 25, loads what the dial says and remembers it for the next visit', function() {
         start('QuoteListCtrl', '/quotes');
         expect(lastRequest().size).toBe(25);
         resolve(0, fiftyRows(25), { totalElements: 277, size: 25, totalPages: 12 });
@@ -811,26 +817,30 @@ describe('Unified quote search workspace', function() {
         expect(opener.querySelector('.qm-size-count').textContent).toBe('25');
         expect(document.querySelector('#size-pop')).toBeNull();
         angular.element(opener).triggerHandler('click'); root.$digest();
-        var buttons = Array.prototype.map.call(document.querySelectorAll('#size-pop .qm-quick'), function(b) { return b.textContent.trim(); });
-        expect(buttons).toEqual(['10', '25', '50', '75', '100']);
-        expect(document.querySelector('#size-pop .qm-quick.is-active').textContent.trim()).toBe('25');
         var face = document.querySelector('#size-pop .qm-dial-face');
         expect(face.getAttribute('role')).toBe('slider');
         expect(face.getAttribute('aria-valuenow')).toBe('25');
-        expect(document.querySelector('#size-pop .qm-dial-input').value).toBe('25');
+        expect(document.querySelector('#size-pop .qm-dial-value').textContent).toBe('25');
         expect(document.querySelector('#size-pop .qm-pagestack-text').textContent).toContain('25 quotes · one page');
-        angular.element(document.querySelectorAll('#size-pop .qm-quick')[2]).triggerHandler('click');
+        // The dial is the only way to choose: no quick sizes and no number box.
+        expect(document.querySelector('#size-pop .qm-quick, #size-pop input')).toBeNull();
+        press('PageUp'); press('PageUp'); press('PageUp'); press('PageUp'); press('PageUp');
+        expect(document.querySelector('#size-pop .qm-dial-value').textContent).toBe('75');
+        expect(document.querySelector('#size-pop .qm-pagestack-text').textContent).toContain('75 quotes · 3 pages of 25');
+        expect(document.querySelector('#size-load').textContent).toContain('Load 75 quotes');
+        expect(requests.length).toBe(1); // turning the dial asks for nothing
+        angular.element(document.querySelector('#size-load')).triggerHandler('click');
         root.$digest(); timeout.flush();
         expect(document.querySelector('#size-pop')).toBeNull();
-        expect(page.querySelector('#size-open .qm-size-count').textContent).toBe('50');
+        expect(page.querySelector('#size-open .qm-size-count').textContent).toBe('75');
         expect(requests.length).toBe(2);
         expect(lastRequest().page).toBe(0);
-        expect(lastRequest().size).toBe(50);
-        expect(location.search().size).toBe(50);
-        expect(localStorage.getItem('omw-home-size')).toBe('50');
+        expect(lastRequest().size).toBe(75);
+        expect(location.search().size).toBe(75);
+        expect(localStorage.getItem('omw-home-size')).toBe('75');
         scope.$destroy();
         start('QuoteListCtrl', '/quotes');
-        expect(lastRequest().size).toBe(50);
+        expect(lastRequest().size).toBe(75);
       });
 
       it('takes the count from the address first, and never more than the maximum', function() {
@@ -878,29 +888,25 @@ describe('Unified quote search workspace', function() {
         expect(scope.draftSummary()).toMatch(/whole number from 1 to 100/);
       });
 
-      it('edits a draft through the rendered dial, and only the Load button asks the backend (it sits inside an ng-if)', function() {
+      it('keeps the dial inside 1 to the maximum, and Load asks for exactly that', function() {
         start('QuoteListCtrl', '/quotes');
         resolve(0, fiftyRows(25), { totalElements: 277, size: 25, totalPages: 12 });
         var page = mount();
         angular.element(page.querySelector('#size-open')).triggerHandler('click'); root.$digest();
-        function type(value) {
-          angular.element(document.querySelector('.qm-dial-input')).val(value).triggerHandler('input');
-          root.$digest();
-        }
-        type('500');
-        angular.element(document.querySelector('#size-load')).triggerHandler('click'); root.$digest();
-        var note = document.querySelector('#size-pop-note');
-        expect(note.textContent).toMatch(/whole number from 1 to 100/);
-        expect(note.classList.contains('is-error')).toBe(true);
+        press('End'); press('ArrowUp');
+        expect(document.querySelector('#size-pop .qm-dial-value').textContent).toBe('100');
+        expect(document.querySelector('#size-pop .qm-pagestack-text').textContent).toContain('100 quotes · 4 pages of 25');
+        press('Home'); press('ArrowDown');
+        expect(document.querySelector('#size-pop .qm-dial-value').textContent).toBe('1');
+        expect(document.querySelector('#size-pop .qm-pagestack-text').textContent).toContain('1 quote · one page');
+        press('End'); press('PageDown');
+        expect(document.querySelector('#size-load').textContent).toContain('Load 90 quotes');
         expect(requests.length).toBe(1);
-        type('60');
-        expect(document.querySelector('#size-pop .qm-pagestack-text').textContent).toContain('60 quotes · 3 pages of 25');
-        expect(document.querySelector('#size-load').textContent).toContain('Load 60 quotes');
-        expect(requests.length).toBe(1); // turning the dial or typing asks for nothing
-        angular.element(document.querySelector('#size-load')).triggerHandler('click'); root.$digest(); timeout.flush();
-        expect(lastRequest().size).toBe(60);
-        expect(document.querySelector('#size-pop')).toBeNull(); // loaded, so the pop-up closed
-        expect(page.querySelector('#size-open .qm-size-count').textContent).toBe('60');
+        press('Enter');
+        timeout.flush();
+        expect(lastRequest().size).toBe(90);
+        expect(document.querySelector('#size-pop')).toBeNull();
+        expect(page.querySelector('#size-open .qm-size-count').textContent).toBe('90');
       });
 
       it('closes the pop-up on Escape pressed anywhere, and returns focus to its button', function() {

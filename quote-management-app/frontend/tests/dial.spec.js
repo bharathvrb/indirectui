@@ -36,7 +36,8 @@ describe('qmDial (the rotary number picker)', function() {
     expect(face.getAttribute('aria-valuemax')).toBe('100');
     expect(face.getAttribute('aria-valuenow')).toBe('25');
     expect(face.getAttribute('aria-valuetext')).toBe('25 quotes');
-    expect(host.querySelector('.qm-dial-input').value).toBe('25');
+    expect(host.querySelector('.qm-dial-value').textContent).toBe('25');
+    expect(host.querySelector('input')).toBeNull(); // the dial is the only control
     expect(host.querySelectorAll('.qm-dial-mark').length).toBe(5);
   });
 
@@ -54,10 +55,8 @@ describe('qmDial (the rotary number picker)', function() {
     expect(prevented.preventDefault).toHaveBeenCalled();
   });
 
-  it('asks the parent to commit on Enter, from the dial or from the number box', function() {
+  it('asks the parent to commit on Enter', function() {
     key('Enter'); expect(scope.committed).toBe(1);
-    ctrl.inputKeydown({ key: 'Enter', preventDefault: function() {}, stopPropagation: function() {} }); root.$digest();
-    expect(scope.committed).toBe(2);
   });
 
   it('turns a point on the ring into a value: start at the bottom left, half way at the top, end at the bottom right', function() {
@@ -69,12 +68,12 @@ describe('qmDial (the rotary number picker)', function() {
     expect(ctrl.valueAt(120, 198)).toBe(100);
   });
 
-  it('draws progress for the value, and keeps a typed number outside the range off the dial', function() {
+  it('draws progress for the value, and keeps a value outside the range off the dial', function() {
     expect(ctrl.fraction()).toBeCloseTo(24 / 99, 5);
     expect(host.querySelector('.qm-dial-progress')).not.toBeNull();
     scope.value = 500; root.$digest();
     expect(ctrl.shown()).toBe(100);
-    expect(host.querySelector('.qm-dial-input').value).toBe('500'); // what was typed stays in the box
+    expect(host.querySelector('.qm-dial-value').textContent).toBe('100'); // the middle shows what the ring shows
     scope.value = null; root.$digest();
     expect(ctrl.shown()).toBe(1);
     expect(host.querySelector('.qm-dial-progress')).toBeNull();
@@ -87,13 +86,5 @@ describe('qmDial (the rotary number picker)', function() {
     expect(covered()).toEqual(['50']);
     scope.value = 38; root.$digest();
     expect(covered()).toEqual([]);
-  });
-
-  it('passes a typed number up, and nothing when the box is cleared', function() {
-    var input = angular.element(host.querySelector('.qm-dial-input'));
-    input.val('80').triggerHandler('input'); root.$digest();
-    expect(scope.value).toBe(80);
-    input.val('').triggerHandler('input'); root.$digest();
-    expect(scope.value).toBeNull();
   });
 });
