@@ -234,7 +234,7 @@ describe('Quote detail scenarios', function() {
       scope.jumpToContact('MISSING');
       expect(scope.navigationNotice).toContain('contact is not present');
       scope.showItemErrors(scope.sites[0].productItems[0]);
-      expect([scope.activeTab, scope.errorItemId]).toEqual(['errors', 'ROOT']);
+      expect([scope.activeTab, scope.errorItemId]).toEqual(['processing', 'ROOT']);
       expect(scope.sites[0].productItems[0]._hasFailedStep).toBe(true);
       timeout.flush();
     });

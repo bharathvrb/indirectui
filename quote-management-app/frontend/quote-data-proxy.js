@@ -15,7 +15,7 @@ const MAX_COMPLETION_STEPS = 500;
 const MAX_COMPLETION_COMMENT = 1000;
 const QUERY_KEYS = new Set([
     'quoteRequestId', 'externalId', 'proposalId', 'ticketNumber', 'page', 'size', 'sort', 'search', 'state',
-    'designStatus', 'category', 'channelType', 'createdFrom', 'createdTo'
+    'category', 'channelType', 'createdFrom', 'createdTo'
 ]);
 
 function failure(status, code, message) {

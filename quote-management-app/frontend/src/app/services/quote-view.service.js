@@ -54,7 +54,6 @@ angular.module('quoteManagement')
         externalId: field(raw, ['externalId']),
         category: field(raw, ['category']),
         state: normalizeState(field(raw, ['state'])),
-        designStatus: field(raw, ['designStatus', 'designSubStatus']),
         customerName: field(raw, ['customerName']),
         channelType: field(raw, ['channelType', 'channel']),
         createdAt: field(raw, ['createdAt', 'quoteDate']),

@@ -479,7 +479,7 @@ test('unknown routes, methods and malformed or unbounded queries never reach ups
     check(await request(app, completionRoute + '?page=1', { method: 'PATCH', headers, body: completion() }), 400, 'INVALID_REQUEST');
     assert.equal(backend.tokenCalls.length, 0);
     const query = '?ticketNumber=synthetic%20ticket&page=0&size=25&sort=createdAt%2Cdesc&state=NEW' +
-        '&designStatus=PENDING&category=synthetic&channelType=synthetic&createdFrom=2025-01-01&createdTo=2025-02-01&search=a%2Bb';
+        '&category=synthetic&channelType=synthetic&createdFrom=2025-01-01&createdTo=2025-02-01&search=a%2Bb';
     check(await request(app, quoteRoute + query, { headers }), 200);
     assert.equal(backend.backendCalls[0].url, '/quotedata/v1/quote' + query);
 });
