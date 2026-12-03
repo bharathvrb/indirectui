@@ -63,7 +63,7 @@ angular.module('quoteManagement')
         { id: 'contract', label: 'Contracts', icon: 'bi-file-earmark-text' }
       ];
       $scope.journey = QuoteJourney.build([]);
-      $scope.ui = { compact: false, stepFocus: '' };
+      $scope.ui = { compact: false, stepsOpen: false, stepFocus: '' };
       $scope.copiedValue = '';
       // Quote retry: one Retry button for the whole quote, shown while the quote has failed.
       // It is enabled only when features.retryEnabled is true (the backend call is not ready yet).
@@ -1049,14 +1049,16 @@ angular.module('quoteManagement')
         return chipCache.chips;
       };
       // goToTab: a count in the summary card takes the person to the one Processing tab, where the steps and their errors are.
-      $scope.toggleStepFocus = function(tone, goToTab) {
+      $scope.toggleStepFocus = function(tone, fromCard) {
         $scope.ui.stepFocus = $scope.ui.stepFocus === tone ? '' : tone;
-        if ($scope.ui.stepFocus && goToTab) $scope.activeTab = 'processing';
+        // In the summary card a count opens the coloured step tiles, filtered to that status.
+        if ($scope.ui.stepFocus && fromCard) $scope.ui.stepsOpen = true;
       };
+      $scope.toggleSteps = function() { $scope.ui.stepsOpen = !$scope.ui.stepsOpen; };
       $scope.showAllSteps = function() { $scope.ui.stepFocus = ''; };
       $scope.stepTone = function(step) { return QuoteJourney.toneOf(step.stepStatus); };
       $scope.stepVisible = function(step) { return !$scope.ui.stepFocus || step.tone === $scope.ui.stepFocus; };
-      var KEEPS_STEP_PICK = '.qm-steplist, .qm-tabset, a, button, input, select, textarea, label, [role="dialog"]';
+      var KEEPS_STEP_PICK = '.qm-steplist, .qm-steps, .qm-tabset, a, button, input, select, textarea, label, [role="dialog"]';
       function onDocumentClick(event) {
         var target = event.target;
         if (!$scope.ui.stepFocus || !target || !target.closest || target.closest(KEEPS_STEP_PICK)) return;
