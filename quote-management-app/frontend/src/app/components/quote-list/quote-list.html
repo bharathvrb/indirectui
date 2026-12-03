@@ -14,24 +14,15 @@
           </button>
           <div qm-portal ng-if="sizeForm.open" ng-keydown="sizeKeydown($event)">
             <div class="qm-pop-backdrop" ng-click="closeSizeMenu()" aria-hidden="true"></div>
-          <div id="size-pop" class="qm-size-pop" ng-style="sizeForm.pos" role="dialog" aria-labelledby="size-pop-title">
-            <p class="qm-size-pop-title" id="size-pop-title">How many quotes?</p>
-            <p class="qm-size-pop-sub">The newest first. Pick a number, or type your own.</p>
-            <div class="qm-bubbles" role="group" aria-label="Preset counts">
-              <button type="button" class="qm-bubble" ng-repeat="n in sizeChoices track by n" ng-class="{'is-active': pageSize === n}"
-                      ng-style="bubbleStyle(n)" aria-pressed="{{pageSize === n}}" ng-click="chooseSize(n)" ng-attr-aria-label="{{n}} quotes">
-                <span>{{n}}</span>
+            <div id="size-pop" class="qm-size-pop" ng-style="sizeForm.pos" role="dialog" aria-labelledby="size-pop-title">
+              <p class="qm-size-pop-title" id="size-pop-title">How many quotes?</p>
+              <qm-dial value="sizeForm.draft" min="1" max="sizeMax" marks="sizeChoices" label="Number of quotes to load" unit="quotes"
+                       on-change="setDraft(value)" on-commit="commitDraft()"></qm-dial>
+              <button type="button" id="size-load" class="btn btn-primary qm-size-load" ng-click="commitDraft()">
+                <i class="bi bi-arrow-repeat me-1" aria-hidden="true"></i>Load {{draftLabel()}}
               </button>
+              <p class="qm-size-note is-error" id="size-pop-note" ng-if="sizeForm.error" role="alert">{{sizeForm.error}}</p>
             </div>
-            <div class="qm-bubble-custom" ng-class="{'is-active': !isPresetSize()}">
-              <label for="home-size-custom" class="visually-hidden">Your own number of quotes, 1 to {{sizeMax}}</label>
-              <input id="home-size-custom" type="number" inputmode="numeric" min="1" max="{{sizeMax}}" step="1" autocomplete="off"
-                     placeholder="{{isPresetSize() ? 'Your own' : pageSize}}" ng-model="sizeForm.custom" ng-change="sizeForm.error = ''"
-                     ng-keydown="customKeydown($event)" ng-attr-aria-invalid="{{!!sizeForm.error}}" aria-describedby="size-pop-note">
-              <button type="button" class="qm-bubble-go" ng-click="applyCustomSize()" aria-label="Load this many quotes"><i class="bi bi-arrow-right" aria-hidden="true"></i></button>
-            </div>
-            <p class="qm-size-note" id="size-pop-note" ng-class="{'is-error': sizeForm.error}" role="status">{{sizeForm.error || ('Loads that many in one request, shown 25 to a page. Up to ' + sizeMax + '.')}}</p>
-          </div>
           </div>
         </div>
         <button type="button" class="btn btn-primary qm-action-btn" ng-click="refresh()" ng-disabled="(lookupOnly || requireTerm) && !searchTerm" ng-if="listEnabled">
@@ -86,14 +77,25 @@
       </div>
       <div id="quote-search-feedback" class="qm-search-error" role="alert" ng-if="searchError">{{searchError}}</div>
     </div>
-    <div class="qm-overview" role="group" aria-label="Quote summary" ng-if="!lookupOnly && pageMode !== 'search' && listEnabled">
-      <div class="qm-kpi-card qm-kpi-card-info qm-overview-total">
-        <span class="qm-kpi-icon" aria-hidden="true"><i class="bi bi-collection"></i></span>
-        <div><div class="qm-kpi-label">Total quotes</div><div class="qm-kpi-value">{{displayValue(kpis.total)}}</div></div>
+    <div class="qm-sring" role="group" aria-label="Quote summary" ng-if="!lookupOnly && pageMode !== 'search' && listEnabled" ng-class="{'has-focus': statusFocus}">
+      <div class="qm-sring-chart">
+        <svg viewBox="0 0 140 140" aria-hidden="true" focusable="false">
+          <circle class="qm-sring-track" cx="70" cy="70" r="54"/>
+          <circle ng-repeat="seg in ringSegments() track by seg.key" class="qm-sring-seg qm-sring-{{seg.key}}" ng-class="{'is-active': statusFocus === seg.key}"
+                  cx="70" cy="70" r="54" ng-attr-stroke-dasharray="{{seg.dash}}" ng-attr-stroke-dashoffset="{{seg.offset}}" transform="rotate(-90 70 70)"
+                  ng-click="toggleStatus(seg.key)"/>
+        </svg>
+        <div class="qm-sring-mid"><b class="qm-sring-total">{{displayValue(kpis.total)}}</b><span>Quotes</span></div>
       </div>
-      <div class="qm-kpi-card qm-kpi-card-{{tile.key}}" ng-repeat="tile in kpiTiles track by tile.key">
-        <span class="qm-kpi-icon" aria-hidden="true"><i class="bi {{tile.icon}}"></i></span>
-        <div><div class="qm-kpi-label">{{tile.label}}</div><div class="qm-kpi-value">{{displayValue(kpis[tile.key])}}</div></div>
+      <div class="qm-sring-legend">
+        <button type="button" class="qm-sring-row qm-sring-row-{{tile.key}}" ng-repeat="tile in kpiTiles track by tile.key" ng-class="{'is-active': statusFocus === tile.key}"
+                aria-pressed="{{statusFocus === tile.key}}" ng-disabled="!kpis" ng-click="toggleStatus(tile.key)">
+          <i class="qm-sring-dot" aria-hidden="true"></i>
+          <span class="qm-sring-name">{{tile.label}}</span>
+          <span class="qm-sring-share" aria-hidden="true"><i ng-style="{width: statusShare(tile.key) + '%'}"></i></span>
+          <b class="qm-sring-count">{{displayValue(kpis[tile.key])}}</b>
+          <span class="qm-sring-pct">{{kpis ? statusShare(tile.key) + '%' : ''}}</span>
+        </button>
       </div>
     </div>
   </section>
@@ -150,7 +152,7 @@
                  ng-change="applyFilters()" aria-describedby="quote-date-feedback" ng-attr-aria-invalid="{{!!validationError}}">
         </div>
         <div class="col-12 col-lg-6 d-flex align-items-end">
-          <p class="small text-muted mb-2"><i class="bi bi-sort-down me-1" aria-hidden="true"></i>{{pageMode === 'home' ? 'Narrows the ' + pageSize + ' quotes already loaded, newest first; nothing is requested again.' : 'Newest first.'}} Pick a suggestion or type a value exactly as it appears, then press Enter.</p>
+          <p class="small text-muted mb-2"><i class="bi bi-sort-down me-1" aria-hidden="true"></i>{{pageMode === 'home' ? 'Narrows the quotes already loaded.' : 'Newest first.'}} Pick a suggestion or type a value, then press Enter.</p>
         </div>
       </div>
       </div></div>

@@ -30,6 +30,37 @@ angular.module('quoteManagement')
         { key: 'other', label: 'Other', icon: 'bi-three-dots' }
       ];
       $scope.getStateLabel = view.stateLabel;
+      // The status ring: clicking a slice or its row narrows the loaded quotes to that group (a second click lifts it).
+      // It is a group, not the State filter: Failed also covers FAILURE, Completed any state containing SUCCESS.
+      $scope.statusFocus = '';
+      var STATUS_KEYS = ['received', 'inProgress', 'failed', 'completed', 'other'];
+      var RING_R = 54, RING_C = 2 * Math.PI * 54, RING_GAP = 3.2;
+      var ringCache = { sig: null, segments: [] };
+      // The slices of the ring, worked out only when the counts change (a new list every digest would never settle).
+      $scope.ringSegments = function() {
+        var k = $scope.kpis;
+        var sig = k ? [k.total].concat(STATUS_KEYS.map(function(key) { return k[key]; })).join(',') : '';
+        if (sig === ringCache.sig) return ringCache.segments;
+        var offset = 0;
+        ringCache = { sig: sig, segments: !k || !k.total ? [] : STATUS_KEYS.filter(function(key) { return k[key] > 0; }).map(function(key) {
+          var length = RING_C * k[key] / k.total;
+          var drawn = Math.max(length - (k.total === k[key] ? 0 : RING_GAP), 0.1);
+          var segment = { key: key, dash: drawn.toFixed(2) + ' ' + (RING_C - drawn).toFixed(2), offset: (-offset).toFixed(2) };
+          offset += length;
+          return segment;
+        }) };
+        return ringCache.segments;
+      };
+      $scope.statusShare = function(key) { return $scope.kpis && $scope.kpis.total ? Math.round(100 * $scope.kpis[key] / $scope.kpis.total) : 0; };
+      $scope.toggleStatus = function(key) {
+        if (!$scope.latestOnly || STATUS_KEYS.indexOf(key) === -1) return;
+        $scope.statusFocus = $scope.statusFocus === key ? '' : key;
+        $scope.currentPage = 0;
+        commit(false);
+      };
+      $scope.statusLabel = function(key) {
+        return $scope.kpiTiles.filter(function(tile) { return tile.key === key; }).map(function(tile) { return tile.label; })[0] || '';
+      };
       $scope.validationError = null;
       $scope.searchError = null;
       // Which kind of ID the Search page looks up; empty until the person chooses one.
@@ -61,7 +92,7 @@ angular.module('quoteManagement')
       $scope.sizeMax = HOME_SIZE_MAX;
       $scope.sizeChoices = [10, 25, 50, 75, 100].filter(function(n) { return n <= HOME_SIZE_MAX; });
       // One object, so the bar (inside an ng-if, a child scope) and this controller always share the same fields.
-      $scope.sizeForm = { custom: null, error: '' };
+      $scope.sizeForm = { draft: null, error: '' };
       function clampSize(value, fallback) {
         var n = view.integer(value, null, 1);
         return n === null ? fallback : Math.min(HOME_SIZE_MAX, n);
@@ -198,7 +229,7 @@ angular.module('quoteManagement')
         var date = new Date(value);
         return isNaN(date.getTime()) ? null : view.dateOnly(date);
       }
-      function matchesFilters(row) {
+      function matchesFilters(row, ignoreStatus) {
         var ok = filterKeys.every(function(key) {
           var wanted = view.text($scope.filters[key]);
           if (!wanted) return true;
@@ -207,6 +238,7 @@ angular.module('quoteManagement')
           return sameText(row[key], wanted) || (key === 'state' && sameText(view.stateLabel(row.state), wanted));
         });
         if (!ok) return false;
+        if (!ignoreStatus && $scope.statusFocus && view.groupOf(row.state) !== $scope.statusFocus) return false;
         var from = view.dateOnly($scope.filters.fromDate), to = view.dateOnly($scope.filters.toDate);
         if (!from && !to) return true;
         var day = dayOf(row.createdAt);
@@ -214,13 +246,15 @@ angular.module('quoteManagement')
       }
       function refilterHome() {
         if (!homeRows) return;
-        var rows = homeRows.filter(matchesFilters);
+        // The ring always shows every group of the quotes the other filters leave, so another slice can still be picked.
+        var scoped = homeRows.filter(function(row) { return matchesFilters(row, true); });
+        var rows = $scope.statusFocus ? scoped.filter(function(row) { return matchesFilters(row, false); }) : scoped;
         var pages = Math.ceil(rows.length / HOME_VIEW_SIZE);
         $scope.totalElements = rows.length;
         $scope.totalPages = pages;
         $scope.currentPage = Math.max(0, Math.min($scope.currentPage, pages - 1));
         $scope.quotes = rows.slice($scope.currentPage * HOME_VIEW_SIZE, ($scope.currentPage + 1) * HOME_VIEW_SIZE);
-        $scope.kpis = view.summary(rows);
+        $scope.kpis = view.summary(scoped);
         $scope.loading = false;
         $scope.error = null;
         $scope.dataReady = true;
@@ -243,6 +277,7 @@ angular.module('quoteManagement')
           toDate: view.dateInput(query.toDate)
         };
         filterKeys.forEach(function(key) { $scope.filters[key] = view.text(query[key]); });
+        $scope.statusFocus = $scope.latestOnly && STATUS_KEYS.indexOf(query.status) !== -1 ? query.status : '';
         rememberOptions([]);
       }
 
@@ -254,6 +289,7 @@ angular.module('quoteManagement')
         filterKeys.forEach(function(key) { if ($scope.filters[key]) query[key] = $scope.filters[key]; });
         if ($scope.filters.fromDate) query.fromDate = view.dateOnly($scope.filters.fromDate) || 'invalid';
         if ($scope.filters.toDate) query.toDate = view.dateOnly($scope.filters.toDate) || 'invalid';
+        if ($scope.latestOnly && $scope.statusFocus) query.status = $scope.statusFocus;
         return query;
       }
 
@@ -267,6 +303,7 @@ angular.module('quoteManagement')
         ['fromDate', 'toDate'].forEach(function(key) {
           if (source[key]) query[key] = view.dateOnly(view.dateInput(source[key])) || 'invalid';
         });
+        if ($scope.latestOnly && STATUS_KEYS.indexOf(source.status) !== -1) query.status = source.status;
         return query;
       }
 
@@ -347,18 +384,11 @@ angular.module('quoteManagement')
           return false;
         }
         $scope.sizeForm.error = '';
-        $scope.sizeForm.custom = null;
         rememberSize(n);
         if (n === $scope.pageSize) return true;
         $scope.pageSize = n;
         $scope.applyFilters();
         return true;
-      };
-      $scope.applyCustomSize = function() {
-        var raw = $scope.sizeForm.custom;
-        if (raw === null || raw === undefined || raw === '') { $scope.sizeForm.error = 'Enter a whole number from 1 to ' + HOME_SIZE_MAX + '.'; return; }
-        if (!Number.isInteger(Number(raw))) { $scope.sizeForm.error = 'Enter a whole number from 1 to ' + HOME_SIZE_MAX + '.'; return; }
-        if ($scope.setPageSize(Number(raw))) $scope.closeSizeMenu();
       };
       $scope.isPresetSize = function() { return $scope.sizeChoices.indexOf($scope.pageSize) !== -1; };
       // The "Quotes to load" pop-up: circles sized by their number. Choosing one loads at once and closes the pop-up.
@@ -376,15 +406,21 @@ angular.module('quoteManagement')
         var method = on ? 'addEventListener' : 'removeEventListener';
         window[method]('resize', onViewportChange);
         window[method]('scroll', onViewportChange, true);
+        // Escape closes the pop-up even before focus has moved into it.
+        document[method]('keydown', onEscape);
+      }
+      function onEscape(event) {
+        if (event.key === 'Escape' && $scope.sizeForm.open && !event.defaultPrevented) $scope.$evalAsync($scope.closeSizeMenu);
       }
       $scope.$on('$destroy', function() { watchViewport(false); });
       $scope.openSizeMenu = function() {
         placeSizeMenu();
         watchViewport(true);
         $scope.sizeForm.open = true;
+        $scope.sizeForm.draft = $scope.pageSize;
         $scope.sizeForm.error = '';
         $timeout(function() {
-          var target = document.querySelector('#size-pop .qm-bubble.is-active') || document.querySelector('#size-pop .qm-bubble') || document.getElementById('home-size-custom');
+          var target = document.querySelector('#size-pop .qm-dial-face');
           if (target) target.focus({ preventScroll: true });
         });
       };
@@ -399,16 +435,15 @@ angular.module('quoteManagement')
       $scope.sizeKeydown = function(event) {
         if (event.key === 'Escape' && $scope.sizeForm.open) { event.preventDefault(); event.stopPropagation(); $scope.closeSizeMenu(); }
       };
-      // Enter in the number box loads it; it must not submit the filter form around the banner.
-      $scope.customKeydown = function(event) {
-        if (event.key === 'Enter') { event.preventDefault(); $scope.applyCustomSize(); }
-      };
-      $scope.chooseSize = function(n) { if ($scope.setPageSize(n)) $scope.closeSizeMenu(); };
-      // A bigger number, a bigger circle (46 px for the smallest, 80 px for the largest).
-      $scope.bubbleStyle = function(n) {
-        var size = Math.round(46 + 34 * Math.min(1, Math.max(0, (n - 10) / 90)));
-        return { width: size + 'px', height: size + 'px' };
-      };
+      // The dial and its number box edit a draft; "Load" (or Enter) asks for it. A quick size loads at once.
+      $scope.setDraft = function(value) { $scope.sizeForm.draft = value; $scope.sizeForm.error = ''; };
+      $scope.commitDraft = function() { if ($scope.setPageSize($scope.sizeForm.draft)) $scope.closeSizeMenu(); };
+      function draftCount() {
+        var n = view.integer($scope.sizeForm.draft, null, 1);
+        return n === null || n > HOME_SIZE_MAX ? null : n;
+      }
+      // What the Load button says after "Load": the number, or nothing while the draft is not a usable number.
+      $scope.draftLabel = function() { var n = draftCount(); return n === null ? '' : String(n); };
 
       $scope.applyFilters = function() {
         $scope.currentPage = 0;
@@ -422,6 +457,7 @@ angular.module('quoteManagement')
         $scope.searchTerm = '';
         $scope.submitted = false;
         $scope.filters = { state: '', designStatus: '', category: '', channelType: '', fromDate: null, toDate: null };
+        $scope.statusFocus = '';
         $scope.currentPage = 0;
         commit(!!($scope.validationError || $scope.searchError));
       };
@@ -458,6 +494,7 @@ angular.module('quoteManagement')
           if ($scope.filters[key]) chips.push({ key: key, label: labels[key] + ': ' +
             (key === 'state' ? view.stateLabel($scope.filters[key]) : $scope.filters[key]) });
         });
+        if ($scope.latestOnly && $scope.statusFocus) chips.push({ key: 'status', label: 'Status: ' + $scope.statusLabel($scope.statusFocus) });
         if (view.dateOnly($scope.filters.fromDate)) chips.push({ key: 'fromDate', label: 'From: ' + view.dateOnly($scope.filters.fromDate) });
         if (view.dateOnly($scope.filters.toDate)) chips.push({ key: 'toDate', label: 'To: ' + view.dateOnly($scope.filters.toDate) });
         if (!angular.equals(chips, filterChips)) filterChips = chips;
@@ -478,6 +515,7 @@ angular.module('quoteManagement')
         if (key === 'search') {
           $scope.searchTerm = '';
         }
+        else if (key === 'status') $scope.statusFocus = '';
         else $scope.filters[key] = key === 'fromDate' || key === 'toDate' ? null : '';
         $scope.applyFilters();
       };

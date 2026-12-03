@@ -801,7 +801,13 @@ describe('Unified quote search workspace', function() {
       function lastRequest() { return requests[requests.length - 1].params; }
       function fiftyRows(n) { var rows = []; for (var i = 0; i < n; i++) rows.push({ quoteRequestId: 'Q-' + i, state: 'COMPLETED' }); return rows; }
 
-      it('starts at 25, loads a preset from the bar and remembers it for the next visit', function() {
+      function press(key) {
+        var face = document.querySelector('#size-pop .qm-dial-face');
+        angular.element(face).triggerHandler({ type: 'keydown', key: key, target: face, preventDefault: function() {} });
+        root.$digest();
+      }
+
+      it('starts at 25, loads what the dial says and remembers it for the next visit', function() {
         start('QuoteListCtrl', '/quotes');
         expect(lastRequest().size).toBe(25);
         resolve(0, fiftyRows(25), { totalElements: 277, size: 25, totalPages: 12 });
@@ -811,25 +817,29 @@ describe('Unified quote search workspace', function() {
         expect(opener.querySelector('.qm-size-count').textContent).toBe('25');
         expect(document.querySelector('#size-pop')).toBeNull();
         angular.element(opener).triggerHandler('click'); root.$digest();
-        var buttons = Array.prototype.map.call(document.querySelectorAll('#size-pop .qm-bubble'), function(b) { return b.textContent.trim(); });
-        expect(buttons).toEqual(['10', '25', '50', '75', '100']);
-        expect(document.querySelector('#size-pop .qm-bubble.is-active').textContent.trim()).toBe('25');
-        // A bigger number is a bigger circle.
-        var widths = Array.prototype.map.call(document.querySelectorAll('#size-pop .qm-bubble'), function(b) { return parseInt(b.style.width, 10); });
-        expect(widths).toEqual(widths.slice().sort(function(x, y) { return x - y; }));
-        expect(widths[4]).toBeGreaterThan(widths[0]);
-        angular.element(document.querySelectorAll('#size-pop .qm-bubble')[2]).triggerHandler('click');
+        var face = document.querySelector('#size-pop .qm-dial-face');
+        expect(face.getAttribute('role')).toBe('slider');
+        expect(face.getAttribute('aria-valuenow')).toBe('25');
+        expect(document.querySelector('#size-pop .qm-dial-value').textContent).toBe('25');
+        // The dial is the only way to choose: no quick sizes and no number box.
+        expect(document.querySelector('#size-pop .qm-quick, #size-pop input, #size-pop .qm-pagestack, #size-pop .qm-size-pop-sub')).toBeNull();
+        expect(document.querySelector('#size-pop-note')).toBeNull(); // a note appears only to refuse a number
+        press('PageUp'); press('PageUp'); press('PageUp'); press('PageUp'); press('PageUp');
+        expect(document.querySelector('#size-pop .qm-dial-value').textContent).toBe('75');
+        expect(document.querySelector('#size-load').textContent).toContain('Load 75');
+        expect(requests.length).toBe(1); // turning the dial asks for nothing
+        angular.element(document.querySelector('#size-load')).triggerHandler('click');
         root.$digest(); timeout.flush();
         expect(document.querySelector('#size-pop')).toBeNull();
-        expect(page.querySelector('#size-open .qm-size-count').textContent).toBe('50');
+        expect(page.querySelector('#size-open .qm-size-count').textContent).toBe('75');
         expect(requests.length).toBe(2);
         expect(lastRequest().page).toBe(0);
-        expect(lastRequest().size).toBe(50);
-        expect(location.search().size).toBe(50);
-        expect(localStorage.getItem('omw-home-size')).toBe('50');
+        expect(lastRequest().size).toBe(75);
+        expect(location.search().size).toBe(75);
+        expect(localStorage.getItem('omw-home-size')).toBe('75');
         scope.$destroy();
         start('QuoteListCtrl', '/quotes');
-        expect(lastRequest().size).toBe(50);
+        expect(lastRequest().size).toBe(75);
       });
 
       it('takes the count from the address first, and never more than the maximum', function() {
@@ -843,18 +853,18 @@ describe('Unified quote search workspace', function() {
         expect(lastRequest().size).toBe(25);
       });
 
-      it('loads a number typed in, and refuses anything that is not a whole number from 1 to the maximum', function() {
+      it('loads the number on the dial, and refuses anything that is not a whole number from 1 to the maximum', function() {
         start('QuoteListCtrl', '/quotes');
         resolve(0, fiftyRows(25), { totalElements: 277 });
         var before = requests.length;
         [0, 2.5, 101, -3, null, ''].forEach(function(bad) {
-          scope.sizeForm.custom = bad;
-          scope.applyCustomSize();
+          scope.setDraft(bad);
+          scope.commitDraft();
           expect(scope.sizeForm.error).toMatch(/whole number from 1 to 100/);
         });
         expect(requests.length).toBe(before);
-        scope.sizeForm.custom = 75;
-        scope.applyCustomSize();
+        scope.setDraft(75);
+        scope.commitDraft();
         timeout.flush();
         expect(scope.sizeForm.error).toBe('');
         expect(lastRequest().size).toBe(75);
@@ -862,27 +872,46 @@ describe('Unified quote search workspace', function() {
         expect(localStorage.getItem('omw-home-size')).toBe('75');
       });
 
-      it('shows the refusal and loads a valid number through the rendered bar (it sits inside an ng-if)', function() {
+      it('says what Load will ask for, and nothing while the draft is not a usable number', function() {
+        start('QuoteListCtrl', '/quotes');
+        scope.setDraft(75);
+        expect(scope.draftLabel()).toBe('75');
+        scope.setDraft(1);
+        expect(scope.draftLabel()).toBe('1');
+        [500, 0, 2.5, null].forEach(function(bad) { scope.setDraft(bad); expect(scope.draftLabel()).toBe(''); });
+      });
+
+      it('keeps the dial inside 1 to the maximum, and Load asks for exactly that', function() {
         start('QuoteListCtrl', '/quotes');
         resolve(0, fiftyRows(25), { totalElements: 277, size: 25, totalPages: 12 });
         var page = mount();
         angular.element(page.querySelector('#size-open')).triggerHandler('click'); root.$digest();
-        function submit(value) {
-          angular.element(document.querySelector('#home-size-custom')).val(value).triggerHandler('input');
-          root.$digest();
-          angular.element(document.querySelector('.qm-bubble-go')).triggerHandler('click');
-          root.$digest();
-        }
-        submit('500');
-        var note = document.querySelector('#size-pop-note');
-        expect(note.textContent).toMatch(/whole number from 1 to 100/);
-        expect(note.classList.contains('is-error')).toBe(true);
-        expect(document.querySelector('#home-size-custom').getAttribute('aria-invalid')).toBe('true');
+        press('End'); press('ArrowUp');
+        expect(document.querySelector('#size-pop .qm-dial-value').textContent).toBe('100');
+        press('Home'); press('ArrowDown');
+        expect(document.querySelector('#size-pop .qm-dial-value').textContent).toBe('1');
+        press('End'); press('PageDown');
+        expect(document.querySelector('#size-load').textContent).toContain('Load 90');
         expect(requests.length).toBe(1);
-        submit('60'); timeout.flush();
-        expect(lastRequest().size).toBe(60);
-        expect(document.querySelector('#size-pop')).toBeNull(); // loaded, so the pop-up closed
-        expect(page.querySelector('#size-open .qm-size-count').textContent).toBe('60');
+        press('Enter');
+        timeout.flush();
+        expect(lastRequest().size).toBe(90);
+        expect(document.querySelector('#size-pop')).toBeNull();
+        expect(page.querySelector('#size-open .qm-size-count').textContent).toBe('90');
+      });
+
+      it('closes the pop-up on Escape pressed anywhere, and returns focus to its button', function() {
+        start('QuoteListCtrl', '/quotes');
+        resolve(0, fiftyRows(25), { totalElements: 277 });
+        var page = mount();
+        document.body.appendChild(page);
+        angular.element(page.querySelector('#size-open')).triggerHandler('click'); root.$digest();
+        expect(document.querySelector('#size-pop')).not.toBeNull();
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        root.$digest(); timeout.flush();
+        expect(document.querySelector('#size-pop')).toBeNull();
+        expect(document.activeElement).toBe(page.querySelector('#size-open'));
+        page.remove();
       });
 
       it('honours APP_CONFIG.homePageSize and homePageSizeMax', function() {
@@ -980,7 +1009,7 @@ describe('Unified quote search workspace', function() {
       expect(page.querySelector('quote-table .card-footer')).toBeNull();
       expect(page.querySelector('quote-table [role="status"]').textContent).toContain('25 quotes, newest first');
       expect(page.querySelector('quote-table').textContent).not.toMatch(/of 277|Page 1 of/);
-      expect(page.querySelector('.qm-kpi-card .qm-kpi-value').textContent).toBe('25');
+      expect(page.querySelector('.qm-sring-total').textContent).toBe('25');
     });
 
     it('cannot be paged, and makes no further request when asked to', function() {
@@ -1149,7 +1178,7 @@ describe('Unified quote search workspace', function() {
       expect(requests.length).toBe(2);
     });
 
-    it('shows six summary tiles that all count the loaded quotes, not the server total', function() {
+    it('shows the ring and a row per status, all counting the loaded quotes, not the server total', function() {
       start();
       expect(scope.kpis).toBeNull();
       // The server says 277 quotes match; only these 5 are on screen.
@@ -1159,10 +1188,11 @@ describe('Unified quote search workspace', function() {
       expect(scope.kpis).toEqual({ total: 5, received: 1, failed: 2, inProgress: 1, completed: 1, other: 0 });
       element = compile(templates[templatePaths[1]])(scope);
       root.$digest();
-      var tiles = Array.prototype.map.call(element[0].querySelectorAll('.qm-kpi-card'), function(tile) {
-        return [tile.querySelector('.qm-kpi-label').textContent, tile.querySelector('.qm-kpi-value').textContent];
+      expect(element[0].querySelector('.qm-sring-total').textContent).toBe('5');
+      var rows = Array.prototype.map.call(element[0].querySelectorAll('.qm-sring-row'), function(row) {
+        return [row.querySelector('.qm-sring-name').textContent, row.querySelector('.qm-sring-count').textContent, row.querySelector('.qm-sring-pct').textContent];
       });
-      expect(tiles).toEqual([['Total quotes', '5'], ['Received', '1'], ['In progress', '1'], ['Failed', '2'], ['Completed', '1'], ['Other', '0']]);
+      expect(rows).toEqual([['Received', '1', '20%'], ['In progress', '1', '20%'], ['Failed', '2', '40%'], ['Completed', '1', '20%'], ['Other', '0', '0%']]);
       expect(element[0].querySelector('.qm-kpi-note')).toBeNull();
       expect(element[0].textContent).not.toContain('counts every page');
       expect(element[0].textContent).not.toMatch(/All pages|This page/);
@@ -1185,7 +1215,7 @@ describe('Unified quote search workspace', function() {
       expect(view.stateClass('RECEIVED')).toBe('bg-primary');
     });
 
-    it('with totalElements 277 and size 25, the Total quotes tile shows 25 and the counts come from those 25', function() {
+    it('with totalElements 277 and size 25, the ring total shows 25 and the counts come from those 25', function() {
       start();
       var states = ['FAILURE', 'IN_PROGRESS', 'COMPLETED', 'RECEIVED', 'PENDING_APPROVAL'];
       var rows = [];
@@ -1196,7 +1226,7 @@ describe('Unified quote search workspace', function() {
       expect(scope.kpis).toEqual({ total: 25, received: 5, failed: 5, inProgress: 5, completed: 5, other: 5 });
       element = compile(templates[templatePaths[1]])(scope);
       root.$digest();
-      expect(element[0].querySelector('.qm-kpi-card .qm-kpi-value').textContent).toBe('25');
+      expect(element[0].querySelector('.qm-sring-total').textContent).toBe('25');
       // Home shows the newest 25 only; the server's count is not shown there.
       expect(element[0].textContent).not.toContain('of 277');
     });
@@ -1209,25 +1239,100 @@ describe('Unified quote search workspace', function() {
       expect(scope.kpis.received + scope.kpis.failed + scope.kpis.inProgress + scope.kpis.completed + scope.kpis.other).toBe(scope.kpis.total);
     });
 
-    it('shows plain counts only: no percentages, bars or attention pill, and no tile is highlighted, Failed included', function() {
+    it('draws one slice per status that has quotes, and no status stands out, Failed included', function() {
       start();
       resolve(0, [{ quoteRequestId: 'A', state: 'FAILED' }, { quoteRequestId: 'B', state: 'COMPLETED' }, { quoteRequestId: 'C', state: 'RECEIVED' }]);
       element = compile(templates[templatePaths[1]])(scope);
       root.$digest();
       var page = element[0];
-      expect(page.querySelector('.qm-overview').textContent).not.toMatch(/%|need attention|No failures/);
-      expect(page.querySelector('.qm-overview-bar, .qm-kpi-meter, .qm-kpi-share, .qm-overview-pill')).toBeNull();
-      expect(page.querySelectorAll('.qm-kpi-card.is-alert').length).toBe(0);
-      expect(page.querySelector('.qm-kpi-card-failed').className.split(/\s+/).filter(function(name) { return name.indexOf('ng-') !== 0; })).toEqual(['qm-kpi-card', 'qm-kpi-card-failed']);
-      expect(page.querySelector('.qm-overview-total .qm-kpi-value').textContent).toBe('3');
+      var slices = Array.prototype.map.call(page.querySelectorAll('.qm-sring-seg'), function(node) { return node.getAttribute('class').split(/\s+/).filter(function(name) { return /^qm-sring-(?!seg)/.test(name); })[0]; });
+      expect(slices).toEqual(['qm-sring-received', 'qm-sring-failed', 'qm-sring-completed']); // none for the statuses with no quotes
+      expect(page.querySelector('.qm-sring').textContent).not.toMatch(/need attention|No failures/);
+      expect(page.querySelectorAll('.qm-sring-row.is-active').length).toBe(0);
+      expect(page.querySelector('.qm-sring-total').textContent).toBe('3');
+      // The same list again is the same object, so a digest settles.
+      expect(scope.ringSegments()).toBe(scope.ringSegments());
     });
 
-    it('shows dashes in the tiles while nothing has loaded and after an error, never zeros', function() {
+    describe('the status ring as a filter', function() {
+      function load() {
+        start('QuoteListCtrl', '/quotes');
+        var states = ['FAILED', 'FAILURE', 'COMPLETED', 'SUCCESSFUL', 'RECEIVED', 'IN_PROGRESS', 'ARCHIVED', 'FAILED'];
+        resolve(0, states.map(function(state, i) { return { quoteRequestId: 'Q-' + i, state: state }; }));
+      }
+      function ids() { return scope.quotes.map(function(q) { return q.quoteRequestId; }); }
+
+      it('narrows the loaded quotes to a group without asking the backend, and a second click lifts it', function() {
+        load();
+        scope.toggleStatus('failed'); root.$digest();
+        expect(requests.length).toBe(1);
+        expect(ids()).toEqual(['Q-0', 'Q-1', 'Q-7']); // FAILED and FAILURE both count as Failed
+        expect(scope.totalElements).toBe(3);
+        expect(location.search().status).toBe('failed');
+        scope.toggleStatus('failed'); root.$digest();
+        expect(scope.quotes.length).toBe(8);
+        expect(location.search().status).toBeUndefined();
+        scope.toggleStatus('completed'); root.$digest();
+        expect(ids()).toEqual(['Q-2', 'Q-3']);
+        scope.toggleStatus('other'); root.$digest();
+        expect(ids()).toEqual(['Q-6']);
+        expect(requests.length).toBe(1);
+      });
+
+      it('keeps showing every group in the ring while one is picked, so another can be chosen', function() {
+        load();
+        scope.toggleStatus('failed'); root.$digest();
+        expect(scope.kpis).toEqual({ total: 8, received: 1, failed: 3, inProgress: 1, completed: 2, other: 1 });
+        var page = (element = compile(templates[templatePaths[1]])(scope))[0]; root.$digest();
+        expect(page.querySelector('.qm-sring').classList.contains('has-focus')).toBe(true);
+        expect(page.querySelector('.qm-sring-row-failed').classList.contains('is-active')).toBe(true);
+        expect(page.querySelector('.qm-sring-row-failed').getAttribute('aria-pressed')).toBe('true');
+        expect(page.querySelector('.qm-sring-row-other').getAttribute('aria-pressed')).toBe('false');
+      });
+
+      it('combines with the other filters, which also change what the ring counts', function() {
+        load();
+        scope.filters.state = 'FAILED'; scope.applyFilters(); root.$digest();
+        expect(scope.kpis.total).toBe(2);
+        scope.toggleStatus('failed'); root.$digest();
+        expect(ids()).toEqual(['Q-0', 'Q-7']);
+        scope.toggleStatus('completed'); root.$digest();
+        expect(scope.quotes.length).toBe(0);
+      });
+
+      it('shows as a removable chip, is cleared by Clear, and is restored from the address', function() {
+        load();
+        scope.toggleStatus('inProgress'); root.$digest();
+        expect(scope.shownFilterChips().map(function(c) { return c.label; })).toContain('Status: In progress');
+        scope.removeFilterChip('status'); root.$digest();
+        expect(scope.statusFocus).toBe('');
+        scope.toggleStatus('failed'); scope.clearFilters(); root.$digest();
+        expect(scope.statusFocus).toBe('');
+        expect(scope.quotes.length).toBe(8);
+        location.search({ page: 0, size: 25, status: 'completed' }); root.$digest();
+        expect(scope.statusFocus).toBe('completed');
+        expect(ids()).toEqual(['Q-2', 'Q-3']);
+        location.search({ page: 0, size: 25, status: 'nonsense' }); root.$digest();
+        expect(scope.statusFocus).toBe('');
+        expect(requests.length).toBe(1);
+      });
+
+      it('is Home only: the Search page ignores it', function() {
+        start('QuoteListCtrl', '/search?status=failed');
+        expect(scope.statusFocus).toBe('');
+        scope.toggleStatus('failed');
+        expect(scope.statusFocus).toBe('');
+      });
+    });
+
+    it('shows dashes in the ring while nothing has loaded and after an error, never zeros', function() {
       start();
       element = compile(templates[templatePaths[1]])(scope);
       root.$digest();
-      var values = Array.prototype.map.call(element[0].querySelectorAll('.qm-kpi-value'), function(node) { return node.textContent; });
+      var values = [element[0].querySelector('.qm-sring-total')].concat(Array.prototype.slice.call(element[0].querySelectorAll('.qm-sring-count'))).map(function(node) { return node.textContent; });
       expect(values).toEqual(['—', '—', '—', '—', '—', '—']);
+      expect(element[0].querySelectorAll('.qm-sring-seg').length).toBe(0);
+      expect(element[0].querySelector('.qm-sring-row').disabled).toBe(true);
       requests[0].deferred.reject({ status: 500, data: { code: 'X', message: 'x' } });
       root.$digest();
       expect(scope.kpis).toBeNull();
@@ -1257,7 +1362,8 @@ describe('Unified quote search workspace', function() {
       expect(hidden(page.querySelector('.qm-omnibar-wrap'))).toBe(true);
       expect(tiles(page).length).toBe(0);
       expect(page.querySelector('#quote-state')).not.toBeNull();
-      expect(page.querySelectorAll('.qm-kpi-card').length).toBe(6);
+      expect(page.querySelectorAll('.qm-sring-row').length).toBe(5);
+      expect(page.querySelector('.qm-sring-total')).not.toBeNull();
       expect(page.querySelector('.qm-mix, .qm-quick-pill, #quote-auto-refresh')).toBeNull();
       expect(page.querySelector('.qm-title').textContent).toBe('Quotes');
       expect(page.querySelector('.qm-greeting')).toBeNull();
