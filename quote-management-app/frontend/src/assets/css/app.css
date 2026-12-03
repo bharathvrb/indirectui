@@ -1249,6 +1249,43 @@ body.is-login .app-topbar .qm-topbar-actions { margin-left: auto; }
     .qm-address-copy { justify-self: start; margin: 0 18px 18px; }
 }
 
+/* ---- Home summary: a status ring that doubles as the status filter ---- */
+.qm-sring { display: grid; grid-template-columns: 176px minmax(0, 1fr); gap: 20px 34px; align-items: center; padding: 20px 26px; border: 1px solid var(--qm-border); border-radius: 22px; background: var(--qm-surface); box-shadow: var(--qm-shadow-xs); }
+.qm-sring-chart { position: relative; width: 176px; height: 176px; }
+.qm-sring-chart svg { display: block; width: 100%; height: 100%; }
+.qm-sring-track { fill: none; stroke: var(--qm-surface-sunken); stroke-width: 16; }
+.qm-sring-seg { fill: none; stroke-width: 16; cursor: pointer; transition: stroke-width .2s, opacity .2s; }
+.qm-sring-seg:hover, .qm-sring-seg.is-active { stroke-width: 21; }
+.qm-sring.has-focus .qm-sring-seg:not(.is-active) { opacity: .28; }
+.qm-sring-received, .qm-sring-seg.qm-sring-received { stroke: var(--qm-primary); }
+.qm-sring-inProgress { stroke: var(--qm-amber); }
+.qm-sring-failed { stroke: #e5546b; }
+.qm-sring-completed { stroke: var(--qm-green); }
+.qm-sring-other { stroke: #94a3b8; }
+.qm-sring-mid { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; pointer-events: none; }
+.qm-sring-total { font-family: var(--qm-display); font-size: 2.75rem; font-weight: 800; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+.qm-sring-mid span { margin-top: 5px; color: var(--qm-muted); font-size: var(--fs-label); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.qm-sring-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 22px; }
+.qm-sring-row { display: grid; grid-template-columns: 12px minmax(78px, auto) minmax(30px, 1fr) 30px 40px; align-items: center; gap: 10px; padding: 10px 12px; border: 1px solid transparent; border-radius: 14px; background: transparent; color: var(--qm-text); text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
+.qm-sring-row:hover:not(:disabled) { background: var(--qm-surface-soft); }
+.qm-sring-row.is-active { border-color: var(--qm-primary); background: var(--qm-primary-soft); }
+.qm-sring-row:focus-visible { outline: 3px solid var(--qm-primary); outline-offset: 2px; }
+.qm-sring-row:disabled { cursor: default; }
+.qm-sring-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--dot, var(--qm-border-strong)); }
+.qm-sring-row-received { --dot: var(--qm-primary); --share: var(--qm-primary); }
+.qm-sring-row-inProgress { --dot: var(--qm-amber); --share: var(--qm-amber); }
+.qm-sring-row-failed { --dot: #e5546b; --share: #e5546b; }
+.qm-sring-row-completed { --dot: var(--qm-green); --share: var(--qm-green); }
+.qm-sring-row-other { --dot: #94a3b8; --share: #94a3b8; }
+.qm-sring-name { font-size: var(--fs-base); font-weight: 600; white-space: nowrap; }
+.qm-sring-share { height: 6px; border-radius: 9px; background: var(--qm-surface-sunken); overflow: hidden; }
+.qm-sring-share i { display: block; height: 100%; border-radius: 9px; background: var(--share, var(--qm-border-strong)); transition: width .4s var(--qm-ease); }
+.qm-sring-count { font-family: var(--qm-display); font-size: var(--fs-lg); font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+.qm-sring-pct { color: var(--qm-muted); font-size: var(--fs-sm); text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 991.98px) { .qm-sring-legend { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 575.98px) { .qm-sring { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 10px; padding: 16px 12px; } .qm-sring-chart { width: 150px; height: 150px; } .qm-sring-total { font-size: 2.3rem; } .qm-sring-legend { width: 100%; gap: 0; } .qm-sring-row { padding: 7px 10px; } }
+@media (prefers-reduced-motion: reduce) { .qm-sring-seg, .qm-sring-share i { transition: none; } }
+
 /* Phones: 16px form text stops iOS from zooming in when a field is focused. */
 @media (max-width: 575.98px) {
     .form-control, .form-select { font-size: 16px; }

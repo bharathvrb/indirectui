@@ -30,6 +30,37 @@ angular.module('quoteManagement')
         { key: 'other', label: 'Other', icon: 'bi-three-dots' }
       ];
       $scope.getStateLabel = view.stateLabel;
+      // The status ring: clicking a slice or its row narrows the loaded quotes to that group (a second click lifts it).
+      // It is a group, not the State filter: Failed also covers FAILURE, Completed any state containing SUCCESS.
+      $scope.statusFocus = '';
+      var STATUS_KEYS = ['received', 'inProgress', 'failed', 'completed', 'other'];
+      var RING_R = 54, RING_C = 2 * Math.PI * 54, RING_GAP = 3.2;
+      var ringCache = { sig: null, segments: [] };
+      // The slices of the ring, worked out only when the counts change (a new list every digest would never settle).
+      $scope.ringSegments = function() {
+        var k = $scope.kpis;
+        var sig = k ? [k.total].concat(STATUS_KEYS.map(function(key) { return k[key]; })).join(',') : '';
+        if (sig === ringCache.sig) return ringCache.segments;
+        var offset = 0;
+        ringCache = { sig: sig, segments: !k || !k.total ? [] : STATUS_KEYS.filter(function(key) { return k[key] > 0; }).map(function(key) {
+          var length = RING_C * k[key] / k.total;
+          var drawn = Math.max(length - (k.total === k[key] ? 0 : RING_GAP), 0.1);
+          var segment = { key: key, dash: drawn.toFixed(2) + ' ' + (RING_C - drawn).toFixed(2), offset: (-offset).toFixed(2) };
+          offset += length;
+          return segment;
+        }) };
+        return ringCache.segments;
+      };
+      $scope.statusShare = function(key) { return $scope.kpis && $scope.kpis.total ? Math.round(100 * $scope.kpis[key] / $scope.kpis.total) : 0; };
+      $scope.toggleStatus = function(key) {
+        if (!$scope.latestOnly || STATUS_KEYS.indexOf(key) === -1) return;
+        $scope.statusFocus = $scope.statusFocus === key ? '' : key;
+        $scope.currentPage = 0;
+        commit(false);
+      };
+      $scope.statusLabel = function(key) {
+        return $scope.kpiTiles.filter(function(tile) { return tile.key === key; }).map(function(tile) { return tile.label; })[0] || '';
+      };
       $scope.validationError = null;
       $scope.searchError = null;
       // Which kind of ID the Search page looks up; empty until the person chooses one.
@@ -198,7 +229,7 @@ angular.module('quoteManagement')
         var date = new Date(value);
         return isNaN(date.getTime()) ? null : view.dateOnly(date);
       }
-      function matchesFilters(row) {
+      function matchesFilters(row, ignoreStatus) {
         var ok = filterKeys.every(function(key) {
           var wanted = view.text($scope.filters[key]);
           if (!wanted) return true;
@@ -207,6 +238,7 @@ angular.module('quoteManagement')
           return sameText(row[key], wanted) || (key === 'state' && sameText(view.stateLabel(row.state), wanted));
         });
         if (!ok) return false;
+        if (!ignoreStatus && $scope.statusFocus && view.groupOf(row.state) !== $scope.statusFocus) return false;
         var from = view.dateOnly($scope.filters.fromDate), to = view.dateOnly($scope.filters.toDate);
         if (!from && !to) return true;
         var day = dayOf(row.createdAt);
@@ -214,13 +246,15 @@ angular.module('quoteManagement')
       }
       function refilterHome() {
         if (!homeRows) return;
-        var rows = homeRows.filter(matchesFilters);
+        // The ring always shows every group of the quotes the other filters leave, so another slice can still be picked.
+        var scoped = homeRows.filter(function(row) { return matchesFilters(row, true); });
+        var rows = $scope.statusFocus ? scoped.filter(function(row) { return matchesFilters(row, false); }) : scoped;
         var pages = Math.ceil(rows.length / HOME_VIEW_SIZE);
         $scope.totalElements = rows.length;
         $scope.totalPages = pages;
         $scope.currentPage = Math.max(0, Math.min($scope.currentPage, pages - 1));
         $scope.quotes = rows.slice($scope.currentPage * HOME_VIEW_SIZE, ($scope.currentPage + 1) * HOME_VIEW_SIZE);
-        $scope.kpis = view.summary(rows);
+        $scope.kpis = view.summary(scoped);
         $scope.loading = false;
         $scope.error = null;
         $scope.dataReady = true;
@@ -243,6 +277,7 @@ angular.module('quoteManagement')
           toDate: view.dateInput(query.toDate)
         };
         filterKeys.forEach(function(key) { $scope.filters[key] = view.text(query[key]); });
+        $scope.statusFocus = $scope.latestOnly && STATUS_KEYS.indexOf(query.status) !== -1 ? query.status : '';
         rememberOptions([]);
       }
 
@@ -254,6 +289,7 @@ angular.module('quoteManagement')
         filterKeys.forEach(function(key) { if ($scope.filters[key]) query[key] = $scope.filters[key]; });
         if ($scope.filters.fromDate) query.fromDate = view.dateOnly($scope.filters.fromDate) || 'invalid';
         if ($scope.filters.toDate) query.toDate = view.dateOnly($scope.filters.toDate) || 'invalid';
+        if ($scope.latestOnly && $scope.statusFocus) query.status = $scope.statusFocus;
         return query;
       }
 
@@ -267,6 +303,7 @@ angular.module('quoteManagement')
         ['fromDate', 'toDate'].forEach(function(key) {
           if (source[key]) query[key] = view.dateOnly(view.dateInput(source[key])) || 'invalid';
         });
+        if ($scope.latestOnly && STATUS_KEYS.indexOf(source.status) !== -1) query.status = source.status;
         return query;
       }
 
@@ -420,6 +457,7 @@ angular.module('quoteManagement')
         $scope.searchTerm = '';
         $scope.submitted = false;
         $scope.filters = { state: '', designStatus: '', category: '', channelType: '', fromDate: null, toDate: null };
+        $scope.statusFocus = '';
         $scope.currentPage = 0;
         commit(!!($scope.validationError || $scope.searchError));
       };
@@ -456,6 +494,7 @@ angular.module('quoteManagement')
           if ($scope.filters[key]) chips.push({ key: key, label: labels[key] + ': ' +
             (key === 'state' ? view.stateLabel($scope.filters[key]) : $scope.filters[key]) });
         });
+        if ($scope.latestOnly && $scope.statusFocus) chips.push({ key: 'status', label: 'Status: ' + $scope.statusLabel($scope.statusFocus) });
         if (view.dateOnly($scope.filters.fromDate)) chips.push({ key: 'fromDate', label: 'From: ' + view.dateOnly($scope.filters.fromDate) });
         if (view.dateOnly($scope.filters.toDate)) chips.push({ key: 'toDate', label: 'To: ' + view.dateOnly($scope.filters.toDate) });
         if (!angular.equals(chips, filterChips)) filterChips = chips;
@@ -476,6 +515,7 @@ angular.module('quoteManagement')
         if (key === 'search') {
           $scope.searchTerm = '';
         }
+        else if (key === 'status') $scope.statusFocus = '';
         else $scope.filters[key] = key === 'fromDate' || key === 'toDate' ? null : '';
         $scope.applyFilters();
       };
