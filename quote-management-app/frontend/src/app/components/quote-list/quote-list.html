@@ -77,14 +77,25 @@
       </div>
       <div id="quote-search-feedback" class="qm-search-error" role="alert" ng-if="searchError">{{searchError}}</div>
     </div>
-    <div class="qm-overview" role="group" aria-label="Quote summary" ng-if="!lookupOnly && pageMode !== 'search' && listEnabled">
-      <div class="qm-kpi-card qm-kpi-card-info qm-overview-total">
-        <span class="qm-kpi-icon" aria-hidden="true"><i class="bi bi-collection"></i></span>
-        <div><div class="qm-kpi-label">Total quotes</div><div class="qm-kpi-value">{{displayValue(kpis.total)}}</div></div>
+    <div class="qm-sring" role="group" aria-label="Quote summary" ng-if="!lookupOnly && pageMode !== 'search' && listEnabled" ng-class="{'has-focus': statusFocus}">
+      <div class="qm-sring-chart">
+        <svg viewBox="0 0 140 140" aria-hidden="true" focusable="false">
+          <circle class="qm-sring-track" cx="70" cy="70" r="54"/>
+          <circle ng-repeat="seg in ringSegments() track by seg.key" class="qm-sring-seg qm-sring-{{seg.key}}" ng-class="{'is-active': statusFocus === seg.key}"
+                  cx="70" cy="70" r="54" ng-attr-stroke-dasharray="{{seg.dash}}" ng-attr-stroke-dashoffset="{{seg.offset}}" transform="rotate(-90 70 70)"
+                  ng-click="toggleStatus(seg.key)"/>
+        </svg>
+        <div class="qm-sring-mid"><b class="qm-sring-total">{{displayValue(kpis.total)}}</b><span>Quotes</span></div>
       </div>
-      <div class="qm-kpi-card qm-kpi-card-{{tile.key}}" ng-repeat="tile in kpiTiles track by tile.key">
-        <span class="qm-kpi-icon" aria-hidden="true"><i class="bi {{tile.icon}}"></i></span>
-        <div><div class="qm-kpi-label">{{tile.label}}</div><div class="qm-kpi-value">{{displayValue(kpis[tile.key])}}</div></div>
+      <div class="qm-sring-legend">
+        <button type="button" class="qm-sring-row qm-sring-row-{{tile.key}}" ng-repeat="tile in kpiTiles track by tile.key" ng-class="{'is-active': statusFocus === tile.key}"
+                aria-pressed="{{statusFocus === tile.key}}" ng-disabled="!kpis" ng-click="toggleStatus(tile.key)">
+          <i class="qm-sring-dot" aria-hidden="true"></i>
+          <span class="qm-sring-name">{{tile.label}}</span>
+          <span class="qm-sring-share" aria-hidden="true"><i ng-style="{width: statusShare(tile.key) + '%'}"></i></span>
+          <b class="qm-sring-count">{{displayValue(kpis[tile.key])}}</b>
+          <span class="qm-sring-pct">{{kpis ? statusShare(tile.key) + '%' : ''}}</span>
+        </button>
       </div>
     </div>
   </section>

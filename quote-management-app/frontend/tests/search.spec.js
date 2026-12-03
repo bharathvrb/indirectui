@@ -1009,7 +1009,7 @@ describe('Unified quote search workspace', function() {
       expect(page.querySelector('quote-table .card-footer')).toBeNull();
       expect(page.querySelector('quote-table [role="status"]').textContent).toContain('25 quotes, newest first');
       expect(page.querySelector('quote-table').textContent).not.toMatch(/of 277|Page 1 of/);
-      expect(page.querySelector('.qm-kpi-card .qm-kpi-value').textContent).toBe('25');
+      expect(page.querySelector('.qm-sring-total').textContent).toBe('25');
     });
 
     it('cannot be paged, and makes no further request when asked to', function() {
@@ -1178,7 +1178,7 @@ describe('Unified quote search workspace', function() {
       expect(requests.length).toBe(2);
     });
 
-    it('shows six summary tiles that all count the loaded quotes, not the server total', function() {
+    it('shows the ring and a row per status, all counting the loaded quotes, not the server total', function() {
       start();
       expect(scope.kpis).toBeNull();
       // The server says 277 quotes match; only these 5 are on screen.
@@ -1188,10 +1188,11 @@ describe('Unified quote search workspace', function() {
       expect(scope.kpis).toEqual({ total: 5, received: 1, failed: 2, inProgress: 1, completed: 1, other: 0 });
       element = compile(templates[templatePaths[1]])(scope);
       root.$digest();
-      var tiles = Array.prototype.map.call(element[0].querySelectorAll('.qm-kpi-card'), function(tile) {
-        return [tile.querySelector('.qm-kpi-label').textContent, tile.querySelector('.qm-kpi-value').textContent];
+      expect(element[0].querySelector('.qm-sring-total').textContent).toBe('5');
+      var rows = Array.prototype.map.call(element[0].querySelectorAll('.qm-sring-row'), function(row) {
+        return [row.querySelector('.qm-sring-name').textContent, row.querySelector('.qm-sring-count').textContent, row.querySelector('.qm-sring-pct').textContent];
       });
-      expect(tiles).toEqual([['Total quotes', '5'], ['Received', '1'], ['In progress', '1'], ['Failed', '2'], ['Completed', '1'], ['Other', '0']]);
+      expect(rows).toEqual([['Received', '1', '20%'], ['In progress', '1', '20%'], ['Failed', '2', '40%'], ['Completed', '1', '20%'], ['Other', '0', '0%']]);
       expect(element[0].querySelector('.qm-kpi-note')).toBeNull();
       expect(element[0].textContent).not.toContain('counts every page');
       expect(element[0].textContent).not.toMatch(/All pages|This page/);
@@ -1214,7 +1215,7 @@ describe('Unified quote search workspace', function() {
       expect(view.stateClass('RECEIVED')).toBe('bg-primary');
     });
 
-    it('with totalElements 277 and size 25, the Total quotes tile shows 25 and the counts come from those 25', function() {
+    it('with totalElements 277 and size 25, the ring total shows 25 and the counts come from those 25', function() {
       start();
       var states = ['FAILURE', 'IN_PROGRESS', 'COMPLETED', 'RECEIVED', 'PENDING_APPROVAL'];
       var rows = [];
@@ -1225,7 +1226,7 @@ describe('Unified quote search workspace', function() {
       expect(scope.kpis).toEqual({ total: 25, received: 5, failed: 5, inProgress: 5, completed: 5, other: 5 });
       element = compile(templates[templatePaths[1]])(scope);
       root.$digest();
-      expect(element[0].querySelector('.qm-kpi-card .qm-kpi-value').textContent).toBe('25');
+      expect(element[0].querySelector('.qm-sring-total').textContent).toBe('25');
       // Home shows the newest 25 only; the server's count is not shown there.
       expect(element[0].textContent).not.toContain('of 277');
     });
@@ -1238,25 +1239,100 @@ describe('Unified quote search workspace', function() {
       expect(scope.kpis.received + scope.kpis.failed + scope.kpis.inProgress + scope.kpis.completed + scope.kpis.other).toBe(scope.kpis.total);
     });
 
-    it('shows plain counts only: no percentages, bars or attention pill, and no tile is highlighted, Failed included', function() {
+    it('draws one slice per status that has quotes, and no status stands out, Failed included', function() {
       start();
       resolve(0, [{ quoteRequestId: 'A', state: 'FAILED' }, { quoteRequestId: 'B', state: 'COMPLETED' }, { quoteRequestId: 'C', state: 'RECEIVED' }]);
       element = compile(templates[templatePaths[1]])(scope);
       root.$digest();
       var page = element[0];
-      expect(page.querySelector('.qm-overview').textContent).not.toMatch(/%|need attention|No failures/);
-      expect(page.querySelector('.qm-overview-bar, .qm-kpi-meter, .qm-kpi-share, .qm-overview-pill')).toBeNull();
-      expect(page.querySelectorAll('.qm-kpi-card.is-alert').length).toBe(0);
-      expect(page.querySelector('.qm-kpi-card-failed').className.split(/\s+/).filter(function(name) { return name.indexOf('ng-') !== 0; })).toEqual(['qm-kpi-card', 'qm-kpi-card-failed']);
-      expect(page.querySelector('.qm-overview-total .qm-kpi-value').textContent).toBe('3');
+      var slices = Array.prototype.map.call(page.querySelectorAll('.qm-sring-seg'), function(node) { return node.getAttribute('class').split(/\s+/).filter(function(name) { return /^qm-sring-(?!seg)/.test(name); })[0]; });
+      expect(slices).toEqual(['qm-sring-received', 'qm-sring-failed', 'qm-sring-completed']); // none for the statuses with no quotes
+      expect(page.querySelector('.qm-sring').textContent).not.toMatch(/need attention|No failures/);
+      expect(page.querySelectorAll('.qm-sring-row.is-active').length).toBe(0);
+      expect(page.querySelector('.qm-sring-total').textContent).toBe('3');
+      // The same list again is the same object, so a digest settles.
+      expect(scope.ringSegments()).toBe(scope.ringSegments());
     });
 
-    it('shows dashes in the tiles while nothing has loaded and after an error, never zeros', function() {
+    describe('the status ring as a filter', function() {
+      function load() {
+        start('QuoteListCtrl', '/quotes');
+        var states = ['FAILED', 'FAILURE', 'COMPLETED', 'SUCCESSFUL', 'RECEIVED', 'IN_PROGRESS', 'ARCHIVED', 'FAILED'];
+        resolve(0, states.map(function(state, i) { return { quoteRequestId: 'Q-' + i, state: state }; }));
+      }
+      function ids() { return scope.quotes.map(function(q) { return q.quoteRequestId; }); }
+
+      it('narrows the loaded quotes to a group without asking the backend, and a second click lifts it', function() {
+        load();
+        scope.toggleStatus('failed'); root.$digest();
+        expect(requests.length).toBe(1);
+        expect(ids()).toEqual(['Q-0', 'Q-1', 'Q-7']); // FAILED and FAILURE both count as Failed
+        expect(scope.totalElements).toBe(3);
+        expect(location.search().status).toBe('failed');
+        scope.toggleStatus('failed'); root.$digest();
+        expect(scope.quotes.length).toBe(8);
+        expect(location.search().status).toBeUndefined();
+        scope.toggleStatus('completed'); root.$digest();
+        expect(ids()).toEqual(['Q-2', 'Q-3']);
+        scope.toggleStatus('other'); root.$digest();
+        expect(ids()).toEqual(['Q-6']);
+        expect(requests.length).toBe(1);
+      });
+
+      it('keeps showing every group in the ring while one is picked, so another can be chosen', function() {
+        load();
+        scope.toggleStatus('failed'); root.$digest();
+        expect(scope.kpis).toEqual({ total: 8, received: 1, failed: 3, inProgress: 1, completed: 2, other: 1 });
+        var page = (element = compile(templates[templatePaths[1]])(scope))[0]; root.$digest();
+        expect(page.querySelector('.qm-sring').classList.contains('has-focus')).toBe(true);
+        expect(page.querySelector('.qm-sring-row-failed').classList.contains('is-active')).toBe(true);
+        expect(page.querySelector('.qm-sring-row-failed').getAttribute('aria-pressed')).toBe('true');
+        expect(page.querySelector('.qm-sring-row-other').getAttribute('aria-pressed')).toBe('false');
+      });
+
+      it('combines with the other filters, which also change what the ring counts', function() {
+        load();
+        scope.filters.state = 'FAILED'; scope.applyFilters(); root.$digest();
+        expect(scope.kpis.total).toBe(2);
+        scope.toggleStatus('failed'); root.$digest();
+        expect(ids()).toEqual(['Q-0', 'Q-7']);
+        scope.toggleStatus('completed'); root.$digest();
+        expect(scope.quotes.length).toBe(0);
+      });
+
+      it('shows as a removable chip, is cleared by Clear, and is restored from the address', function() {
+        load();
+        scope.toggleStatus('inProgress'); root.$digest();
+        expect(scope.shownFilterChips().map(function(c) { return c.label; })).toContain('Status: In progress');
+        scope.removeFilterChip('status'); root.$digest();
+        expect(scope.statusFocus).toBe('');
+        scope.toggleStatus('failed'); scope.clearFilters(); root.$digest();
+        expect(scope.statusFocus).toBe('');
+        expect(scope.quotes.length).toBe(8);
+        location.search({ page: 0, size: 25, status: 'completed' }); root.$digest();
+        expect(scope.statusFocus).toBe('completed');
+        expect(ids()).toEqual(['Q-2', 'Q-3']);
+        location.search({ page: 0, size: 25, status: 'nonsense' }); root.$digest();
+        expect(scope.statusFocus).toBe('');
+        expect(requests.length).toBe(1);
+      });
+
+      it('is Home only: the Search page ignores it', function() {
+        start('QuoteListCtrl', '/search?status=failed');
+        expect(scope.statusFocus).toBe('');
+        scope.toggleStatus('failed');
+        expect(scope.statusFocus).toBe('');
+      });
+    });
+
+    it('shows dashes in the ring while nothing has loaded and after an error, never zeros', function() {
       start();
       element = compile(templates[templatePaths[1]])(scope);
       root.$digest();
-      var values = Array.prototype.map.call(element[0].querySelectorAll('.qm-kpi-value'), function(node) { return node.textContent; });
+      var values = [element[0].querySelector('.qm-sring-total')].concat(Array.prototype.slice.call(element[0].querySelectorAll('.qm-sring-count'))).map(function(node) { return node.textContent; });
       expect(values).toEqual(['—', '—', '—', '—', '—', '—']);
+      expect(element[0].querySelectorAll('.qm-sring-seg').length).toBe(0);
+      expect(element[0].querySelector('.qm-sring-row').disabled).toBe(true);
       requests[0].deferred.reject({ status: 500, data: { code: 'X', message: 'x' } });
       root.$digest();
       expect(scope.kpis).toBeNull();
@@ -1286,7 +1362,8 @@ describe('Unified quote search workspace', function() {
       expect(hidden(page.querySelector('.qm-omnibar-wrap'))).toBe(true);
       expect(tiles(page).length).toBe(0);
       expect(page.querySelector('#quote-state')).not.toBeNull();
-      expect(page.querySelectorAll('.qm-kpi-card').length).toBe(6);
+      expect(page.querySelectorAll('.qm-sring-row').length).toBe(5);
+      expect(page.querySelector('.qm-sring-total')).not.toBeNull();
       expect(page.querySelector('.qm-mix, .qm-quick-pill, #quote-auto-refresh')).toBeNull();
       expect(page.querySelector('.qm-title').textContent).toBe('Quotes');
       expect(page.querySelector('.qm-greeting')).toBeNull();

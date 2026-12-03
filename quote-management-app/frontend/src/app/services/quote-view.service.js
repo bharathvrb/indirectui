@@ -124,15 +124,16 @@ angular.module('quoteManagement')
 
     // Counts for the quotes that were loaded (the 25 on screen). Every quote falls in exactly one of the five groups,
     // so Received + In progress + Failed + Completed + Other always adds up to the total.
+    function groupOf(state) {
+      if (state === 'FAILED' || state === 'FAILURE') return 'failed';
+      if (state === 'IN_PROGRESS') return 'inProgress';
+      if (isCompleted(state)) return 'completed';
+      if (state === 'RECEIVED') return 'received';
+      return 'other';
+    }
     function summary(rows) {
       var result = { total: rows.length, received: 0, failed: 0, inProgress: 0, completed: 0, other: 0 };
-      rows.forEach(function(row) {
-        if (row.state === 'FAILED' || row.state === 'FAILURE') result.failed++;
-        else if (row.state === 'IN_PROGRESS') result.inProgress++;
-        else if (isCompleted(row.state)) result.completed++;
-        else if (row.state === 'RECEIVED') result.received++;
-        else result.other++;
-      });
+      rows.forEach(function(row) { result[groupOf(row.state)]++; });
       return result;
     }
 
@@ -238,6 +239,7 @@ angular.module('quoteManagement')
       readPage: readPage,
       createLoader: createLoader,
       summary: summary,
+      groupOf: groupOf,
       dateOnly: dateOnly,
       dateInput: dateInput,
       stateLabel: stateLabel,
