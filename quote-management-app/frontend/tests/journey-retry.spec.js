@@ -97,8 +97,10 @@ describe('Quote journey, quote retry and Mark completed', function() {
     it('shows only the status on each step tile, not the site or item scope', function() {
       var page = start();
       var metas = Array.prototype.map.call(page.querySelectorAll('.qm-step-meta'), function(node) { return node.textContent.trim(); });
-      expect(metas.length).toBe(5);
-      expect(metas.every(function(text) { return ['Success', 'Failed', 'Pending'].indexOf(text) !== -1; })).toBe(true);
+      // A pending step says nothing (its grey circle and the "pending" count say it), so "Pending" is not repeated on every tile.
+      expect(metas.length).toBe(3);
+      expect(metas.every(function(text) { return ['Success', 'Failed'].indexOf(text) !== -1; })).toBe(true);
+      expect(page.querySelectorAll('.qm-step.is-pending .qm-step-meta').length).toBe(0);
       expect(page.querySelector('.qm-steps').textContent).not.toMatch(/Site|Quote item/);
     });
 
@@ -286,9 +288,106 @@ describe('Quote journey, quote retry and Mark completed', function() {
     it('lists the Not required steps in the Processing tab too', function() {
       var page = start({ data: completedWithNotRequired() });
       scope.setTab('processing'); root.$digest();
-      var rows = Array.prototype.map.call(page.querySelectorAll('#detail-panel-processing tbody tr'), function(row) { return row.textContent.replace(/\s+/g, ' '); });
+      var rows = Array.prototype.map.call(page.querySelectorAll('#detail-panel-processing .qm-steprow'), function(row) { return row.textContent.replace(/\s+/g, ' '); });
       expect(rows.length).toBe(4);
       expect(rows.filter(function(text) { return text.indexOf('Not required') !== -1; }).length).toBe(2);
+    });
+  });
+
+  describe('the step counts as filters', function() {
+    function click(node) { node.dispatchEvent(new MouseEvent('click', { bubbles: true })); scope.$root.$digest(); }
+    function names(page) { return Array.prototype.map.call(page.querySelectorAll('.qm-step-name'), function(n) { return n.textContent.trim(); }); }
+    function rowNames(page) { return Array.prototype.map.call(page.querySelectorAll('#detail-panel-processing .qm-steprow-name'), function(n) { return n.textContent.trim(); }); }
+
+    it('turns each count into a button that shows only those steps, opens the list, and lifts on a second click', function() {
+      var page = start();
+      var chips = page.querySelectorAll('.qm-journey-counts li button');
+      expect(Array.prototype.map.call(chips, function(b) { return b.textContent.replace(/\s+/g, ' ').trim(); })).toEqual(['2 success', '1 failed', '2 pending']);
+      expect(names(page).length).toBe(5);
+      click(page.querySelector('.qm-journey-counts .is-failure button'));
+      expect(names(page)).toEqual(['CREATE_PROPOSAL']);
+      expect(page.querySelector('.qm-steps-wrap').classList.contains('is-open')).toBe(true);
+      expect(page.querySelector('.qm-journey-counts .is-failure button').getAttribute('aria-pressed')).toBe('true');
+      expect(page.querySelector('.qm-journey-counts .is-success button').getAttribute('aria-pressed')).toBe('false');
+      click(page.querySelector('.qm-journey-counts .is-success button'));
+      expect(names(page)).toEqual(['ADDRESS_VALIDATION', 'CREATE_CONTACT']);
+      click(page.querySelector('.qm-journey-counts .is-success button'));
+      expect(names(page).length).toBe(5);
+    });
+
+    it('shares the pick with the Processing tab, which has its own row of counts and an All button', function() {
+      var page = start();
+      scope.setTab('processing'); scope.$root.$digest();
+      var all = page.querySelector('#detail-panel-processing .qm-stepchip');
+      expect(all.textContent.replace(/\s+/g, ' ').trim()).toBe('5 all');
+      expect(all.getAttribute('aria-pressed')).toBe('true');
+      expect(rowNames(page).length).toBe(5);
+      click(page.querySelector('#detail-panel-processing .qm-stepchip.is-pending'));
+      expect(rowNames(page)).toEqual(['ADD_SITE', 'CONTRACT_GENERATION']);
+      expect(all.getAttribute('aria-pressed')).toBe('false');
+      expect(names(page)).toEqual(['ADD_SITE', 'CONTRACT_GENERATION']); // the journey card follows the same pick
+      click(all);
+      expect(rowNames(page).length).toBe(5);
+    });
+
+    it('is lifted by Escape, empty page space and a new load, but not by a click on the card, the tab or a button', function() {
+      var page = start();
+      document.body.appendChild(page);
+      function pick() { scope.ui.stepFocus = 'failure'; scope.$root.$digest(); }
+      pick();
+      click(page.querySelector('.qm-journey'));
+      click(page.querySelector('.qm-tabset'));
+      expect(scope.ui.stepFocus).toBe('failure');
+      click(document.body);
+      expect(scope.ui.stepFocus).toBe('');
+      pick();
+      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); scope.$root.$digest();
+      expect(scope.ui.stepFocus).toBe('');
+      pick();
+      scope.loadQuote(); scope.$root.$digest();
+      expect(scope.ui.stepFocus).toBe('');
+      page.remove();
+    });
+
+    it('is never kept in the address', function() {
+      var page = start();
+      click(page.querySelector('.qm-journey-counts .is-failure button'));
+      expect(window.location.hash).not.toMatch(/stepFocus|failure/);
+    });
+  });
+
+  describe('the Processing tab without repeated information', function() {
+    it('has no hint line, no Monitoring card when there is no monitoring data, and no Scope column repeating QUOTE', function() {
+      var page = start();
+      scope.setTab('processing'); scope.$root.$digest();
+      var panel = page.querySelector('#detail-panel-processing');
+      expect(panel.textContent).not.toMatch(/listed first|Not available|Monitoring/);
+      expect(panel.querySelector('.qm-monitor')).toBeNull();
+      var scopes = Array.prototype.map.call(panel.querySelectorAll('.qm-steprow-scope'), function(n) { return n.textContent.trim(); });
+      expect(scopes.every(function(text) { return !/^Quote$/i.test(text); })).toBe(true);
+      expect(panel.textContent).not.toMatch(/\bQUOTE\b/);
+      // A pending step carries no badge (the grey number and the "pending" count say it); only steps that have moved show one.
+      expect(panel.querySelectorAll('.qm-steprow.is-pending .badge').length).toBe(0);
+      expect(panel.querySelectorAll('.qm-steprow.is-failure .badge').length).toBe(1);
+    });
+
+    it('shows the Monitoring facts that have a value, in one line, and nothing for the ones that are empty', function() {
+      var page = start();
+      scope.monitoring = { pollingStatus: 'POLLING', sqoStatus: null, attemptCount: 2, maxRetries: 5, isCompleted: false };
+      scope.setTab('processing'); scope.$root.$digest();
+      var facts = Array.prototype.map.call(page.querySelectorAll('.qm-monitor-fact'), function(n) { return n.textContent.replace(/\s+/g, ' ').trim(); });
+      expect(facts).toEqual(['Polling status POLLING', 'Attempts 2 of 5', 'Completed No']);
+    });
+
+    it('says how long a finished step took, and shows nothing for a step that has not run', function() {
+      expect(scope).toBeDefined();
+      var step = function(a, b) { return { startedAt: a, completedAt: b }; };
+      expect(scope.stepDuration(step('2026-10-30T16:20:11', '2026-10-30T16:20:41'))).toBe('30 s');
+      expect(scope.stepDuration(step('2026-10-30T16:20:11', '2026-10-30T16:25:11'))).toBe('5 min');
+      expect(scope.stepDuration(step('2026-10-30T16:00:00', '2026-10-30T18:00:00'))).toBe('2 h');
+      expect(scope.stepDuration(step(null, null))).toBe('');
+      expect(scope.stepDuration(step('2026-10-30T16:20:11', null))).toBe('');
+      expect(scope.stepDuration(step('2026-10-30T16:25:11', '2026-10-30T16:20:11'))).toBe('');
     });
   });
 
@@ -369,9 +468,8 @@ describe('Quote journey, quote retry and Mark completed', function() {
       expect(page.querySelector('.qm-retry-wrap').textContent).not.toContain('Coming soon');
       expect(page.querySelector('#spotlight-retry')).toBeNull();
       scope.setTab('processing'); root.$digest();
-      expect(page.querySelectorAll('#detail-panel-processing button').length).toBe(0);
-      var headings = Array.prototype.map.call(page.querySelectorAll('#detail-panel-processing th'), function(th) { return th.textContent.trim(); });
-      expect(headings).toEqual(['Step Order', 'Step Name', 'Scope', 'Status', 'Started At', 'Completed At']);
+      expect(Array.prototype.every.call(page.querySelectorAll('#detail-panel-processing button'), function(b) { return b.classList.contains('qm-stepchip'); })).toBe(true);
+      expect(page.querySelector('#detail-panel-processing table')).toBeNull(); // a list of steps, with no column that repeats QUOTE on every row
       scope.setTab('errors'); root.$digest();
       expect(page.querySelector('#detail-panel-errors .qm-error-retry')).toBeNull();
       scope.openRetryDialog(); root.$digest();

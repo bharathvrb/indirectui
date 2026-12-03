@@ -1,8 +1,8 @@
 'use strict';
 
 angular.module('quoteManagement')
-  .controller('QuoteDetailCtrl', ['$scope', '$routeParams', '$location', '$timeout', '$window', '$document', '$q', 'QuoteService', 'QuoteJourney',
-    function($scope, $routeParams, $location, $timeout, $window, $document, $q, QuoteService, QuoteJourney) {
+  .controller('QuoteDetailCtrl', ['$scope', '$routeParams', '$location', '$timeout', '$window', '$document', '$q', '$filter', 'QuoteService', 'QuoteJourney',
+    function($scope, $routeParams, $location, $timeout, $window, $document, $q, $filter, QuoteService, QuoteJourney) {
       var document = $document[0];
       var requestGeneration = 0;
       var returnFocus = null;
@@ -63,7 +63,7 @@ angular.module('quoteManagement')
         { id: 'contract', label: 'Contracts', icon: 'bi-file-earmark-text' }
       ];
       $scope.journey = QuoteJourney.build([]);
-      $scope.ui = { compact: false, stepsOpen: false };
+      $scope.ui = { compact: false, stepsOpen: false, stepFocus: '' };
       $scope.copiedValue = '';
       // Quote retry: one Retry button for the whole quote, shown while the quote has failed.
       // It is enabled only when features.retryEnabled is true (the backend call is not ready yet).
@@ -1032,6 +1032,74 @@ angular.module('quoteManagement')
 
       // The step grid stays closed until asked for; the failure panel and the journey header both open it.
       $scope.toggleSteps = function() { $scope.ui.stepsOpen = !$scope.ui.stepsOpen; };
+
+      // The step counts are filters: a count narrows the steps to that status, here and in the Processing tab, and a second
+      // click lifts it. The pick is temporary (never kept in the address): Escape, empty page space, a new load or a reload
+      // all show every step again.
+      var STEP_CHIPS = [
+        { tone: 'success', label: 'success', count: 'succeeded' }, { tone: 'skipped', label: 'skipped', count: 'skipped' },
+        { tone: 'failure', label: 'failed', count: 'failed' }, { tone: 'progress', label: 'in progress', count: 'active' },
+        { tone: 'notrequired', label: 'not required', count: 'notRequired' }, { tone: 'pending', label: 'pending', count: 'pending' }
+      ];
+      var chipCache = { sig: null, chips: [] };
+      // Only the statuses that have steps, worked out when the counts change (a fresh list each digest would never settle).
+      $scope.stepChips = function() {
+        var j = $scope.journey;
+        var sig = j ? STEP_CHIPS.map(function(chip) { return j[chip.count]; }).join(',') : '';
+        if (sig === chipCache.sig) return chipCache.chips;
+        chipCache = { sig: sig, chips: !j ? [] : STEP_CHIPS.filter(function(chip) { return j[chip.count] > 0; }).map(function(chip) {
+          return { tone: chip.tone, label: chip.label, count: j[chip.count] };
+        }) };
+        return chipCache.chips;
+      };
+      $scope.toggleStepFocus = function(tone, openSteps) {
+        $scope.ui.stepFocus = $scope.ui.stepFocus === tone ? '' : tone;
+        if ($scope.ui.stepFocus && openSteps) $scope.ui.stepsOpen = true;
+      };
+      $scope.showAllSteps = function() { $scope.ui.stepFocus = ''; };
+      $scope.stepTone = function(step) { return QuoteJourney.toneOf(step.stepStatus); };
+      $scope.stepVisible = function(step) { return !$scope.ui.stepFocus || step.tone === $scope.ui.stepFocus; };
+      var KEEPS_STEP_PICK = '.qm-journey, #detail-panel-processing, .qm-tabset, a, button, input, select, textarea, label, [role="dialog"]';
+      function onDocumentClick(event) {
+        var target = event.target;
+        if (!$scope.ui.stepFocus || !target || !target.closest || target.closest(KEEPS_STEP_PICK)) return;
+        $scope.$evalAsync($scope.showAllSteps);
+      }
+      function onDocumentKey(event) {
+        if (event.key === 'Escape' && $scope.ui.stepFocus && !document.querySelector('[role="dialog"]')) $scope.$evalAsync($scope.showAllSteps);
+      }
+      document.addEventListener('click', onDocumentClick);
+      document.addEventListener('keydown', onDocumentKey);
+      $scope.$on('$destroy', function() {
+        document.removeEventListener('click', onDocumentClick);
+        document.removeEventListener('keydown', onDocumentKey);
+      });
+      // The Monitoring facts that have a value; a quote with none shows no Monitoring block at all.
+      var factCache = { sig: null, facts: [] };
+      $scope.monitoringFacts = function() {
+        var facts = monitoringFactList();
+        var sig = JSON.stringify(facts);
+        if (sig !== factCache.sig) factCache = { sig: sig, facts: facts };
+        return factCache.facts;   // the same list until the data changes, so a digest settles
+      };
+      function monitoringFactList() {
+        var m = $scope.monitoring;
+        if (!m) return [];
+        var yesNo = function(v) { return v === null || v === undefined || v === '' ? null : $scope.booleanLabel(v); };
+        return [
+          ['Polling status', m.pollingStatus], ['SQO status', m.sqoStatus], ['Description', m.sqoStatusDescription],
+          ['Last polled', m.lastPolledAt ? $filter('date')(m.lastPolledAt, 'dd MMM yyyy HH:mm:ss') : null],
+          ['Attempts', m.attemptCount === null || m.attemptCount === undefined || m.attemptCount === '' ? null : (m.maxRetries ? m.attemptCount + ' of ' + m.maxRetries : m.attemptCount)],
+          ['Completed', yesNo(m.isCompleted)], ['Failed', yesNo(m.isFailed)]
+        ].filter(function(fact) { return $scope.canCopy(fact[1]); });
+      }
+      // How long a step took, to the second at first and then in minutes ("1 min 4 s" is more than a reader needs).
+      $scope.stepDuration = function(step) {
+        var a = Date.parse(step.startedAt), b = Date.parse(step.completedAt);
+        if (isNaN(a) || isNaN(b) || b < a) return '';
+        var s = Math.round((b - a) / 1000);
+        return s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : (Math.round(s / 360) / 10) + ' h';
+      };
       $scope.spotlightClick = function(event) {
         if (event && event.target && event.target.closest && event.target.closest('button, a')) return;
         $scope.toggleSteps();
@@ -1142,9 +1210,11 @@ angular.module('quoteManagement')
       };
 
       $scope.filteredProcessingSteps = function() {
-        if (!$scope.selectedSiteId) return $scope.processingSteps;
+        var focus = $scope.ui.stepFocus;
+        if (!$scope.selectedSiteId && !focus) return $scope.processingSteps;
         return $scope.processingSteps.filter(function(step) {
-          return String(step.siteId) === String($scope.selectedSiteId);
+          return (!$scope.selectedSiteId || String(step.siteId) === String($scope.selectedSiteId)) &&
+            (!focus || QuoteJourney.toneOf(step.stepStatus) === focus);
         });
       };
 
@@ -1520,6 +1590,7 @@ angular.module('quoteManagement')
 
       $scope.loadQuote = function() {
         var generation = ++requestGeneration;
+        $scope.ui.stepFocus = '';
         $scope.loading = true;
         $scope.error = null;
         $scope.trackingId = null;
