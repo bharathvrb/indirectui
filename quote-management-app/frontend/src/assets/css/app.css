@@ -1186,15 +1186,15 @@ body.is-login .app-topbar .qm-topbar-actions { margin-left: auto; }
 @media (hover: none) { .qm-fact-copy { opacity: 1; } }
 
 /* Address: a map-style tile beside the address */
-.qm-address { display: grid; grid-template-columns: 190px minmax(0, 1fr) auto; align-items: stretch; gap: 0 26px; padding: 0; overflow: hidden; }
-.qm-map { position: relative; min-height: 150px; background:
+.qm-address { display: grid; grid-template-columns: 72px minmax(0, 1fr) auto; align-items: stretch; gap: 0 18px; padding: 0; overflow: hidden; }
+.qm-map { position: relative; min-height: 0; background:
     linear-gradient(115deg, transparent 44%, rgba(255, 255, 255, .75) 44% 49%, transparent 49%),
     linear-gradient(25deg, transparent 58%, rgba(255, 255, 255, .6) 58% 62%, transparent 62%),
     linear-gradient(90deg, var(--qm-ring-line) 1px, transparent 1px) 0 0 / 30px 30px,
     linear-gradient(0deg, var(--qm-ring-line) 1px, transparent 1px) 0 0 / 30px 30px,
     radial-gradient(circle at 72% 28%, var(--qm-blob-a), transparent 58%), var(--qm-primary-soft); }
-.qm-map-pin { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: var(--qm-gradient); color: #fff; font-size: 1.25rem; box-shadow: 0 10px 22px -6px rgba(29, 79, 215, .65), 0 0 0 5px rgba(255, 255, 255, .55); }
-.qm-address-text { padding: 22px 0; min-width: 0; flex: none; }
+.qm-map-pin { position: absolute; left: 50%; top: 50%; display: grid; place-items: center; width: 32px; height: 32px; margin: -16px 0 0 -16px; border-radius: 50%; background: var(--qm-gradient); color: #fff; font-size: 1rem; box-shadow: 0 10px 22px -6px rgba(29, 79, 215, .65), 0 0 0 5px rgba(255, 255, 255, .55); }
+.qm-address-text { padding: 16px 0; min-width: 0; flex: none; }
 .qm-address-text .qm-card-title { margin-bottom: 8px; }
 .qm-address-line { font-size: var(--fs-lg); font-weight: 800; letter-spacing: -.02em; }
 .qm-address-geo { margin-top: 12px; }
@@ -1239,7 +1239,7 @@ body.is-login .app-topbar .qm-topbar-actions { margin-left: auto; }
     .qm-profile-export { grid-column: 1 / -1; justify-self: start; margin-bottom: 0; }
     .qm-facts { padding: 18px; }
     .qm-address { grid-template-columns: minmax(0, 1fr); gap: 0; }
-    .qm-map { min-height: 110px; }
+    .qm-map { min-height: 44px; }
     .qm-address-text { padding: 18px 18px 8px; }
     .qm-address-copy { justify-self: start; margin: 0 18px 18px; }
 }
