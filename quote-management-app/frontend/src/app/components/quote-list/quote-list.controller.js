@@ -56,8 +56,37 @@ angular.module('quoteManagement')
         if (!$scope.latestOnly || STATUS_KEYS.indexOf(key) === -1) return;
         $scope.statusFocus = $scope.statusFocus === key ? '' : key;
         $scope.currentPage = 0;
-        commit(false);
+        refilterHome();
       };
+      // Back to every status: the number in the middle, empty page space, Escape, Refresh and any reload all do this. The pick is
+      // temporary on purpose, so it is not kept in the address.
+      $scope.showAllStatuses = function() {
+        if (!$scope.latestOnly || !$scope.statusFocus) return;
+        $scope.statusFocus = '';
+        $scope.currentPage = 0;
+        refilterHome();
+      };
+      // A click on empty page space lifts the pick; a click on anything that does something (the ring, the table, the filters, a
+      // button, a link, a box, a pop-up) does not.
+      var KEEPS_PICK = '.qm-sring, quote-table, .qm-filter-card, a, button, input, select, textarea, label, [role="dialog"], .qm-chip, .qm-size-pop';
+      function onDocumentClick(event) {
+        var target = event.target;
+        if (!$scope.statusFocus || !target || !target.closest || target.closest(KEEPS_PICK)) return;
+        $scope.$evalAsync($scope.showAllStatuses);
+      }
+      function onDocumentKey(event) {
+        if (event.key === 'Escape' && $scope.statusFocus && !$scope.sizeForm.open && !document.querySelector('[role="dialog"]')) $scope.$evalAsync($scope.showAllStatuses);
+      }
+      // Registered at the end of the controller, once it is known whether this is Home.
+      function listenForStatusLift() {
+        if (!$scope.latestOnly) return;
+        document.addEventListener('click', onDocumentClick);
+        document.addEventListener('keydown', onDocumentKey);
+        $scope.$on('$destroy', function() {
+          document.removeEventListener('click', onDocumentClick);
+          document.removeEventListener('keydown', onDocumentKey);
+        });
+      }
       $scope.statusLabel = function(key) {
         return $scope.kpiTiles.filter(function(tile) { return tile.key === key; }).map(function(tile) { return tile.label; })[0] || '';
       };
@@ -277,7 +306,7 @@ angular.module('quoteManagement')
           toDate: view.dateInput(query.toDate)
         };
         filterKeys.forEach(function(key) { $scope.filters[key] = view.text(query[key]); });
-        $scope.statusFocus = $scope.latestOnly && STATUS_KEYS.indexOf(query.status) !== -1 ? query.status : '';
+        $scope.statusFocus = '';
         rememberOptions([]);
       }
 
@@ -289,7 +318,6 @@ angular.module('quoteManagement')
         filterKeys.forEach(function(key) { if ($scope.filters[key]) query[key] = $scope.filters[key]; });
         if ($scope.filters.fromDate) query.fromDate = view.dateOnly($scope.filters.fromDate) || 'invalid';
         if ($scope.filters.toDate) query.toDate = view.dateOnly($scope.filters.toDate) || 'invalid';
-        if ($scope.latestOnly && $scope.statusFocus) query.status = $scope.statusFocus;
         return query;
       }
 
@@ -303,7 +331,6 @@ angular.module('quoteManagement')
         ['fromDate', 'toDate'].forEach(function(key) {
           if (source[key]) query[key] = view.dateOnly(view.dateInput(source[key])) || 'invalid';
         });
-        if ($scope.latestOnly && STATUS_KEYS.indexOf(source.status) !== -1) query.status = source.status;
         return query;
       }
 
@@ -340,6 +367,7 @@ angular.module('quoteManagement')
           var base = { page: 0, size: query.size, sort: 'createdAt,desc' };
           if (defaultCategory) base.category = defaultCategory;
           homeRows = null;
+          $scope.statusFocus = '';
           loader.load(base);
           return;
         }
@@ -460,6 +488,7 @@ angular.module('quoteManagement')
         $scope.statusFocus = '';
         $scope.currentPage = 0;
         commit(!!($scope.validationError || $scope.searchError));
+        if ($scope.latestOnly) refilterHome();
       };
       $scope.onSearchChange = function() {
         cancelSearch();
@@ -472,6 +501,7 @@ angular.module('quoteManagement')
       };
       $scope.refresh = function() {
         if (searchTimer) $scope.currentPage = 0;
+        $scope.statusFocus = '';
         commit(true);
       };
       $scope.goToPage = function(page) {
@@ -515,7 +545,7 @@ angular.module('quoteManagement')
         if (key === 'search') {
           $scope.searchTerm = '';
         }
-        else if (key === 'status') $scope.statusFocus = '';
+        else if (key === 'status') { $scope.showAllStatuses(); return; }
         else $scope.filters[key] = key === 'fromDate' || key === 'toDate' ? null : '';
         $scope.applyFilters();
       };
@@ -533,6 +563,7 @@ angular.module('quoteManagement')
       $scope.$on('$destroy', function() {
         cancelSearch();
       });
+      listenForStatusLift();
       readQuery();
       // The default list (opened with no search or filter in the address) starts with the configured category. It is an
       // ordinary Category filter: it shows in the menu and as a chip, and a person can change or clear it.
