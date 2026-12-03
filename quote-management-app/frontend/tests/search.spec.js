@@ -1268,10 +1268,9 @@ describe('Unified quote search workspace', function() {
         expect(requests.length).toBe(1);
         expect(ids()).toEqual(['Q-0', 'Q-1', 'Q-7']); // FAILED and FAILURE both count as Failed
         expect(scope.totalElements).toBe(3);
-        expect(location.search().status).toBe('failed');
+        expect(location.search().status).toBeUndefined(); // a pick is temporary, so it is not kept in the address
         scope.toggleStatus('failed'); root.$digest();
         expect(scope.quotes.length).toBe(8);
-        expect(location.search().status).toBeUndefined();
         scope.toggleStatus('completed'); root.$digest();
         expect(ids()).toEqual(['Q-2', 'Q-3']);
         scope.toggleStatus('other'); root.$digest();
@@ -1300,21 +1299,68 @@ describe('Unified quote search workspace', function() {
         expect(scope.quotes.length).toBe(0);
       });
 
-      it('shows as a removable chip, is cleared by Clear, and is restored from the address', function() {
+      it('shows as a removable chip, and the chip, Clear and the number in the middle all bring every status back', function() {
         load();
         scope.toggleStatus('inProgress'); root.$digest();
         expect(scope.shownFilterChips().map(function(c) { return c.label; })).toContain('Status: In progress');
         scope.removeFilterChip('status'); root.$digest();
         expect(scope.statusFocus).toBe('');
+        expect(scope.quotes.length).toBe(8);
         scope.toggleStatus('failed'); scope.clearFilters(); root.$digest();
         expect(scope.statusFocus).toBe('');
         expect(scope.quotes.length).toBe(8);
-        location.search({ page: 0, size: 25, status: 'completed' }); root.$digest();
-        expect(scope.statusFocus).toBe('completed');
-        expect(ids()).toEqual(['Q-2', 'Q-3']);
-        location.search({ page: 0, size: 25, status: 'nonsense' }); root.$digest();
+        var page = (element = compile(templates[templatePaths[1]])(scope))[0]; root.$digest();
+        var middle = page.querySelector('.qm-sring-mid');
+        expect(middle.disabled).toBe(true); // nothing to lift yet
+        expect(middle.textContent).toContain('Quotes');
+        scope.toggleStatus('failed'); root.$digest();
+        expect(middle.disabled).toBe(false);
+        expect(middle.textContent).toContain('Show all');
+        angular.element(middle).triggerHandler('click'); root.$digest();
+        expect(scope.statusFocus).toBe('');
+        expect(scope.quotes.length).toBe(8);
+        expect(requests.length).toBe(1);
+      });
+
+      it('is lifted by Refresh, which loads everything again, and by any new request', function() {
+        load();
+        scope.toggleStatus('failed'); root.$digest();
+        expect(scope.quotes.length).toBe(3);
+        scope.refresh(); root.$digest();
+        expect(scope.statusFocus).toBe('');
+        expect(requests.length).toBe(2);
+        resolve(1, [{ quoteRequestId: 'A', state: 'FAILED' }, { quoteRequestId: 'B', state: 'COMPLETED' }]);
+        expect(scope.quotes.length).toBe(2);
+        scope.toggleStatus('completed'); root.$digest();
+        scope.setPageSize(50); timeout.flush();
+        expect(scope.statusFocus).toBe('');
+      });
+
+      it('starts with every status after a reload, even if the address says otherwise', function() {
+        start('QuoteListCtrl', '/quotes?status=failed');
+        expect(scope.statusFocus).toBe('');
+        resolve(0, [{ quoteRequestId: 'A', state: 'FAILED' }, { quoteRequestId: 'B', state: 'COMPLETED' }]);
+        expect(scope.quotes.length).toBe(2);
+        expect(requests.length).toBe(1);
+      });
+
+      it('is lifted by a click on empty page space and by Escape, but not by a click on anything that does something', function() {
+        load();
+        var page = (element = compile(templates[templatePaths[1]])(scope))[0];
+        document.body.appendChild(page); root.$digest();
+        function click(node) { node.dispatchEvent(new MouseEvent('click', { bubbles: true })); root.$digest(); timeout.verifyNoPendingTasks; }
+        scope.toggleStatus('failed'); root.$digest();
+        [page.querySelector('.qm-sring-row-completed'), page.querySelector('quote-table'), page.querySelector('#quote-state'), page.querySelector('.qm-sring-chart svg'), page.querySelector('.qm-chip, .qm-sring')].forEach(function(node) {
+          if (node) click(node);
+        });
+        expect(scope.statusFocus).toBe('completed'); // the row click switched it; none of the others lifted it
+        click(page.querySelector('#quotes-heading'));
+        expect(scope.statusFocus).toBe('');
+        scope.toggleStatus('failed'); root.$digest();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); root.$digest();
         expect(scope.statusFocus).toBe('');
         expect(requests.length).toBe(1);
+        page.remove();
       });
 
       it('is Home only: the Search page ignores it', function() {

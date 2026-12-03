@@ -85,7 +85,9 @@
                   cx="70" cy="70" r="54" ng-attr-stroke-dasharray="{{seg.dash}}" ng-attr-stroke-dashoffset="{{seg.offset}}" transform="rotate(-90 70 70)"
                   ng-click="toggleStatus(seg.key)"/>
         </svg>
-        <div class="qm-sring-mid"><b class="qm-sring-total">{{displayValue(kpis.total)}}</b><span>Quotes</span></div>
+        <button type="button" class="qm-sring-mid" ng-disabled="!statusFocus" ng-click="showAllStatuses()" ng-attr-aria-label="{{statusFocus ? 'Show all ' + kpis.total + ' quotes' : undefined}}">
+          <b class="qm-sring-total">{{displayValue(kpis.total)}}</b><span>{{statusFocus ? 'Show all' : 'Quotes'}}</span>
+        </button>
       </div>
       <div class="qm-sring-legend">
         <button type="button" class="qm-sring-row qm-sring-row-{{tile.key}}" ng-repeat="tile in kpiTiles track by tile.key" ng-class="{'is-active': statusFocus === tile.key}"
