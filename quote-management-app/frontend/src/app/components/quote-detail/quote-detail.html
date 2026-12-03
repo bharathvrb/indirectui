@@ -60,13 +60,10 @@
           <span ng-switch-default><span ng-if="journey.active">Running: </span><span ng-if="!journey.active">Next: </span><strong>{{journey.current.label}}</strong></span>
         </p>
       </div>
-      <ul class="qm-journey-counts" aria-label="Step summary">
-        <li class="is-success"><b>{{journey.succeeded}}</b> success</li>
-        <li class="is-skipped" ng-if="journey.skipped"><b>{{journey.skipped}}</b> skipped</li>
-        <li class="is-failure" ng-if="journey.failed"><b>{{journey.failed}}</b> failed</li>
-        <li class="is-progress" ng-if="journey.active"><b>{{journey.active}}</b> in progress</li>
-        <li class="is-notrequired" ng-if="journey.notRequired"><b>{{journey.notRequired}}</b> not required</li>
-        <li class="is-pending" ng-if="journey.pending"><b>{{journey.pending}}</b> pending</li>
+      <ul class="qm-journey-counts" aria-label="Step summary: pick a status to show only those steps">
+        <li ng-repeat="chip in stepChips() track by chip.tone" class="is-{{chip.tone}}" ng-class="{'is-active': ui.stepFocus === chip.tone}">
+          <button type="button" aria-pressed="{{ui.stepFocus === chip.tone}}" ng-click="toggleStepFocus(chip.tone, true)"><b>{{chip.count}}</b> {{chip.label}}</button>
+        </li>
       </ul>
       <button type="button" class="qm-steps-toggle" ng-if="!(isFailed() && journey.spotlight)" ng-click="toggleSteps()" aria-expanded="{{ui.stepsOpen}}" aria-controls="journey-steps">
         <i class="bi bi-list-check" aria-hidden="true"></i>{{ui.stepsOpen ? 'Hide steps' : 'Show all ' + journey.total + ' steps'}}<i class="bi bi-chevron-down qm-chev" aria-hidden="true"></i>
@@ -98,12 +95,13 @@
 
     <div class="qm-steps-wrap" id="journey-steps" ng-class="{'is-open': ui.stepsOpen}"><div class="qm-steps-clip">
     <ol class="qm-steps" aria-label="Processing steps in order">
-      <li class="qm-step" ng-repeat="step in journey.steps track by step._key" ng-class="['is-' + step.tone, {'is-current': step === journey.current}]"
+      <li class="qm-step" ng-repeat="step in journey.steps | filter:stepVisible track by step._key" ng-class="['is-' + step.tone, {'is-current': step === journey.current}]"
           ng-style="{'animation-delay': ($index * 30) + 'ms'}">
         <span class="qm-step-icon" aria-hidden="true"><i class="bi {{step.icon}}"></i></span>
         <div class="qm-step-body">
           <span class="qm-step-name" title="{{step.stepName}}"><span ng-repeat="part in step.parts track by $index">{{part}}<wbr></span></span>
-          <span class="qm-step-meta">{{step.statusLabel}}</span>
+          <span class="qm-step-meta" ng-if="step.tone !== 'pending'">{{step.statusLabel}}</span>
+          <span class="visually-hidden" ng-if="step.tone === 'pending'">Pending</span>
         </div>
         <span class="qm-step-no" aria-hidden="true">{{step.order < 10 ? '0' + step.order : step.order}}</span>
       </li>
@@ -366,52 +364,33 @@
   </div>
 
   <div ng-if="activeTab === 'processing'" role="tabpanel" id="detail-panel-processing" aria-labelledby="detail-tab-processing">
-    <p class="qm-section-hint"><i class="bi bi-info-circle" aria-hidden="true"></i>Failed steps are listed first.</p>
-    <div class="card mb-3 qm-section-card">
-      <div class="card-header"><h3 class="qm-card-title"><i class="bi bi-activity" aria-hidden="true"></i>Monitoring</h3></div>
-      <div class="qm-field-grid-wrap" ng-if="monitoring">
-        <dl class="qm-field-grid">
-          <div class="qm-field"><dt>Polling Status</dt><dd>{{displayValue(monitoring.pollingStatus)}}</dd></div>
-          <div class="qm-field"><dt>SQO Status</dt><dd>{{displayValue(monitoring.sqoStatus)}}</dd></div>
-          <div class="qm-field"><dt>Description</dt><dd>{{displayValue(monitoring.sqoStatusDescription)}}</dd></div>
-          <div class="qm-field"><dt>Last Polled</dt><dd>{{monitoring.lastPolledAt ? (monitoring.lastPolledAt | date:'dd MMM yyyy HH:mm:ss') : '—'}}</dd></div>
-          <div class="qm-field"><dt>Attempt Count</dt><dd>{{displayValue(monitoring.attemptCount)}}</dd></div>
-          <div class="qm-field"><dt>Max Retries</dt><dd>{{displayValue(monitoring.maxRetries)}}</dd></div>
-          <div class="qm-field"><dt>Completed</dt><dd>{{booleanLabel(monitoring.isCompleted)}}</dd></div>
-          <div class="qm-field"><dt>Failed</dt><dd>{{booleanLabel(monitoring.isFailed)}}</dd></div>
-        </dl>
-      </div>
-      <div class="qm-empty-inline" ng-if="!monitoring">Not available</div>
+    <div class="qm-monitor" ng-if="monitoringFacts().length" role="group" aria-label="Monitoring">
+      <span class="qm-monitor-title"><i class="bi bi-activity" aria-hidden="true"></i>Monitoring</span>
+      <span class="qm-monitor-fact" ng-repeat="fact in monitoringFacts() track by fact[0]"><b>{{fact[0]}}</b> {{fact[1]}}</span>
     </div>
 
-    <div class="card qm-section-card">
-      <div class="table-responsive" tabindex="0" role="region" aria-label="Table; scroll horizontally for all columns">
-        <table class="table table-sm mb-0 qm-table">
-          <thead>
-            <tr>
-              <th>Step Order</th>
-              <th>Step Name</th>
-              <th>Scope</th>
-              <th>Status</th>
-              <th>Started At</th>
-              <th>Completed At</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr ng-if="filteredProcessingSteps().length === 0">
-              <td colspan="6" class="qm-empty-inline">Processing steps: No records found</td>
-            </tr>
-            <tr ng-repeat="step in filteredProcessingSteps() track by step._key" ng-class="{'table-danger': step.stepStatus === 'FAILURE'}">
-              <td>{{displayValue(step.stepOrder)}}</td>
-              <td class="fw-semibold">{{displayValue(step.stepName)}}</td>
-              <td>{{displayValue(step.scope)}} <span ng-if="step.itemId && step.itemId !== 'QUOTE'" class="text-muted small">({{step.itemId}})</span></td>
-              <td><span class="badge qm-status {{getStepStatusClass(step.stepStatus)}}">{{getStepStatusLabel(step.stepStatus)}}</span></td>
-              <td>{{step.startedAt ? (step.startedAt | date:'dd MMM yyyy HH:mm:ss') : '—'}}</td>
-              <td>{{step.completedAt ? (step.completedAt | date:'dd MMM yyyy HH:mm:ss') : '—'}}</td>
-            </tr>
-          </tbody>
-        </table>
+    <div class="card qm-section-card qm-steplist-card">
+      <div class="qm-stepfilter" role="group" aria-label="Show steps by status" ng-if="journey.total">
+        <button type="button" class="qm-stepchip" ng-class="{'is-active': !ui.stepFocus}" aria-pressed="{{!ui.stepFocus}}" ng-click="showAllSteps()"><b>{{journey.total}}</b> all</button>
+        <button type="button" class="qm-stepchip is-{{chip.tone}}" ng-repeat="chip in stepChips() track by chip.tone" ng-class="{'is-active': ui.stepFocus === chip.tone}"
+                aria-pressed="{{ui.stepFocus === chip.tone}}" ng-click="toggleStepFocus(chip.tone)"><i class="qm-dot" aria-hidden="true"></i><b>{{chip.count}}</b> {{chip.label}}</button>
       </div>
+      <p class="qm-empty-inline" ng-if="filteredProcessingSteps().length === 0">Processing steps: No records found</p>
+      <ol class="qm-steplist" ng-if="filteredProcessingSteps().length" aria-label="Processing steps">
+        <li class="qm-steprow is-{{stepTone(step)}}" ng-repeat="step in filteredProcessingSteps() track by step._key">
+          <span class="qm-steprow-no">{{displayValue(step.stepOrder)}}</span>
+          <span class="qm-steprow-main">
+            <span class="qm-steprow-name">{{displayValue(step.stepName)}}</span>
+            <span class="qm-steprow-scope" ng-if="step.scope && step.scope !== 'QUOTE'">{{humanize(step.scope)}}<span ng-if="step.itemId && step.itemId !== 'QUOTE'"> · {{step.itemId}}</span></span>
+          </span>
+          <span class="badge qm-status {{getStepStatusClass(step.stepStatus)}}" ng-if="stepTone(step) !== 'pending'">{{getStepStatusLabel(step.stepStatus)}}</span>
+          <span class="visually-hidden" ng-if="stepTone(step) === 'pending'">Pending</span>
+          <span class="qm-steprow-when">
+            <span ng-if="step.startedAt">{{step.startedAt | date:'dd MMM, HH:mm:ss'}}</span>
+            <span class="qm-steprow-took" ng-if="step.completedAt && stepDuration(step)">took {{stepDuration(step)}}</span>
+          </span>
+        </li>
+      </ol>
     </div>
   </div>
 

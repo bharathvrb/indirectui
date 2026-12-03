@@ -236,9 +236,9 @@ describe('Unified quote detail workspace', function() {
       expect(element[0].querySelector('[role="tab"][aria-selected="true"]').textContent).toContain(tab.label);
     });
     scope.setTab('processing'); root.$digest();
-    expect(element[0].querySelectorAll('#detail-panel-processing button').length).toBe(0);
+    // The only buttons in the tab are the status filters; there are no Retry or action buttons per step.
+    expect(Array.prototype.every.call(element[0].querySelectorAll('#detail-panel-processing button'), function(b) { return b.classList.contains('qm-stepchip'); })).toBe(true);
     expect(element[0].querySelector('#retry-quote').disabled).toBe(true);
-    expect(element[0].textContent).toContain('Not available');
     config.features = originalFeatures;
   });
 

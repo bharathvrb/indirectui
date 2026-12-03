@@ -118,7 +118,7 @@ angular.module('quoteManagement')
     }
 
     return {
-      build: build, stepInfo: stepInfo, statusInfo: statusInfo,
+      build: build, stepInfo: stepInfo, statusInfo: statusInfo, toneOf: function(status) { return statusInfo(status).tone; },
       normalizeStatus: normalizeStatus, humanize: humanize
     };
   }]);
