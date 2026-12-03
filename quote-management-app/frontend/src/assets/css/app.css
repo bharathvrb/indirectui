@@ -1353,3 +1353,7 @@ body.is-login .app-topbar .qm-topbar-actions { margin-left: auto; }
 @media (max-width: 575.98px) {
     .form-control, .form-select { font-size: 16px; }
 }
+
+/* Step tiles in the summary card: each one opens that step in the Processing tab. */
+.qm-step-open { position: absolute; inset: 0; z-index: 1; width: 100%; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+.qm-step-open:focus-visible { outline: 3px solid var(--qm-primary); outline-offset: 2px; }
