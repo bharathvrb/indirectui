@@ -56,7 +56,7 @@ The Search page asks **Look up by** first, then for the value. The types are Quo
 
 ## Tour video
 
-**Watch tour** in the left menu (on every page) opens a two-and-a-half-minute walkthrough in nine chapters: signing in, Home, the filters, opening a quote, the processing journey and the errors pop-up, the Mark completed confirmation (shown, never confirmed), every detail tab, Search, and Sales Support Tickets. Chapter buttons under the video jump to each part. The files are `src/assets/media/quote-management-tour.mp4` (H.264), `.webm` (fallback for browsers without H.264) and `.jpg` (poster), about 6 MB in all. The page loads none of them until the pop-up is opened, and the server answers byte-range requests so the video can start and seek in every browser.
+**Watch tour** in the left menu (on every page) opens a two-and-a-half-minute walkthrough in nine chapters: signing in, Home, the filters, opening a quote, the processing journey and its failed step, the Mark completed confirmation (shown, never confirmed), every detail tab, Search, and Sales Support Tickets. Chapter buttons under the video jump to each part. The files are `src/assets/media/quote-management-tour.mp4` (H.264), `.webm` (fallback for browsers without H.264) and `.jpg` (poster), about 6 MB in all. The page loads none of them until the pop-up is opened, and the server answers byte-range requests so the video can start and seek in every browser.
 
 The video shows the screens as they were when it was recorded, with demo data only. After a visible change to those screens, record it again with `tools/record-tour.cjs` (the header of that file lists the steps and the `QM_TOUR_*` settings, including `QM_TOUR_TICKET` for the Support tickets chapter) and update the chapter list in `src/app/components/shared/tour.component.js`.
 
@@ -64,7 +64,9 @@ The video shows the screens as they were when it was recorded, with demo data on
 
 The quote detail page lists the processing steps (`stepExecutions`) as one numbered sequence under their actual names (`ADDRESS_VALIDATION`, `CREATE_CONTACT`, `GENERATE_CONTRACT`, and so on), in the order of the OMW flow, with no grouping. Each step shows only its name, number and status. Timings and the site or item a step applies to stay in the Processing tab. Steps whose status is Not required are shown with that status (a dashed, muted tile and a "not required" count) but progress ignores them: the percentage and completion are worked out from the steps that apply, so a quote whose other steps are all Success or Completed shows a completed journey. The order is the `FLOW` list in `src/app/services/quote-journey.service.js`; add new step names there. Steps it doesn't know still appear, after the known ones. When the quote has failed, the failure summary (latest failed step, its position such as "Step 6 of 16", error code and message) sits at the top of the list.
 
-The failure panel's **View errors** button opens a pop-up with the errors QuoteData linked to that step (matched by `stepExecutionId`); its **All errors** button opens the Errors tab, which always lists every error of the quote.
+There is one **Processing** tab for steps and errors; there is no separate Errors tab or pop-up. Each step is a row, and the errors QuoteData linked to it (matched by `stepExecutionId`) sit inside that row, open by default for the failed step and collapsible for any step that has errors. Errors tied to no step appear in an **Other errors** row at the end, so every error of the quote is always listed. The failure panel's **View details** button opens the tab at the failed step.
+
+The counts in the summary card (success, failed, pending, ...) and the chips in the tab filter the steps. The pick is temporary and never stored in the address: **Show all**, a second click on the same count, **Escape**, a click on blank space, **Reload** or a new load bring every step back.
 
 ### Quote retry
 

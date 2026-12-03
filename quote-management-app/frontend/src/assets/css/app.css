@@ -1317,7 +1317,7 @@ body.is-login .app-topbar .qm-topbar-actions { margin-left: auto; }
 .qm-stepchip.is-active { border-color: var(--qm-primary); background: var(--qm-primary-soft); box-shadow: 0 0 0 3px var(--qm-primary-ring); color: var(--qm-text); }
 .qm-stepchip:focus-visible { outline: 3px solid var(--qm-primary); outline-offset: 2px; }
 .qm-steplist { margin: 0; padding: 0; list-style: none; }
-.qm-steprow { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(86px, auto) minmax(150px, auto); align-items: center; gap: 14px; padding: 12px 18px; border-bottom: 1px solid var(--qm-border); }
+.qm-steprow { position: relative; display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(86px, auto) minmax(150px, auto) 102px; align-items: center; gap: 14px; padding: 12px 18px; border-bottom: 1px solid var(--qm-border); }
 .qm-steprow:last-child { border-bottom: 0; }
 .qm-steprow::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: transparent; }
 .qm-steprow.is-failure { background: var(--qm-red-soft); } .qm-steprow.is-failure::before { background: #e5546b; }
@@ -1331,6 +1331,27 @@ body.is-login .app-topbar .qm-topbar-actions { margin-left: auto; }
 @media (max-width: 767.98px) {
     .qm-steprow { grid-template-columns: 30px minmax(0, 1fr) auto; row-gap: 4px; }
     .qm-steprow-when { grid-column: 2 / -1; align-items: flex-start; text-align: left; flex-direction: row; gap: 10px; }
+}
+
+/* ---- One Processing tab: each step carries its own errors ---- */
+.qm-showall { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 6px 14px; border: 1px solid var(--qm-primary); border-radius: 999px; background: var(--qm-primary-soft); color: var(--qm-primary); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
+.qm-showall:hover { background: var(--qm-primary); color: #fff; }
+.qm-showall:focus-visible { outline: 3px solid var(--qm-primary); outline-offset: 2px; }
+.qm-steplist-filter { margin: 12px 18px 0; }
+.qm-steprow-errs { justify-self: end; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px; border: 1px solid color-mix(in srgb, #e5546b 45%, transparent); border-radius: 999px; background: var(--qm-surface); color: var(--qm-red-text); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; transition: background .15s; }
+.qm-steprow-errs:hover { background: var(--qm-red-soft); }
+.qm-steprow-errs:focus-visible { outline: 3px solid var(--qm-primary); outline-offset: 2px; }
+.qm-steprow-errs .qm-chev { transition: transform .2s; }
+.qm-steprow.is-open .qm-steprow-errs .qm-chev { transform: rotate(180deg); }
+.qm-steprow-errors { grid-column: 1 / -1; margin: 4px 0 2px; padding: 0; list-style: none; display: grid; gap: 10px; animation: fade .25s ease both; }
+.qm-steprow-errors .qm-error { margin: 0; background: var(--qm-surface); }
+.qm-steprow-noerrors { grid-column: 2 / -1; margin: 0; color: var(--qm-muted); font-size: var(--fs-sm); }
+.qm-steprow:focus { outline: none; }
+.qm-steprow:focus-visible { outline: 3px solid var(--qm-primary); outline-offset: -3px; }
+.qm-steprow-orphans { background: var(--qm-surface-soft); }
+.qm-steprow-orphans .qm-steprow-no i { font-size: .9rem; color: var(--qm-red-text); }
+@media (max-width: 767.98px) {
+    .qm-steprow-errs { grid-column: 2 / -1; justify-self: start; }
 }
 
 /* Phones: 16px form text stops iOS from zooming in when a field is focused. */

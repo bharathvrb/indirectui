@@ -102,11 +102,8 @@ const overlay = () => {
 
   // 5. Journey and errors
   await scrollTo(300); await cap('The processing journey shows every step and where it stopped', '5'); await sleep(3000);
-  await click(page.locator('#spotlight-steps')); await sleep(3600);
-  await cap('View errors pops up the error details of the failed step', '5');
-  await click(page.locator('#spotlight-errors')); await page.waitForSelector('#error-dialog'); await sleep(4200);
-  await click(page.locator('#error-dialog-close')); await sleep(700);
-  await click(page.locator('#spotlight-steps')); await sleep(900);
+  await cap('View details opens the failed step and its errors in the Processing tab', '5');
+  await click(page.locator('#spotlight-errors')); await page.waitForSelector('#detail-panel-processing .qm-steprow.is-failure.is-open'); await sleep(4200);
 
   // 6. Mark completed: review before anything is sent (nothing is confirmed in the tour)
   await scrollTo(0); await sleep(500);
@@ -119,7 +116,7 @@ const overlay = () => {
 
   // 7. Tabs
   await cap('Customer, sites, products, promotions, processing, errors, events, payload and contracts are one click away', '7');
-  const tabs = ['customer', 'sites', 'products', 'promotions', 'processing', 'errors', 'events', 'payload', 'contract'];
+  const tabs = ['customer', 'sites', 'products', 'promotions', 'processing', 'events', 'payload', 'contract'];
   // Bring the tab bar to the top of the window first, so each tab's content is what the viewer sees.
   const toTabs = async () => { await page.evaluate(() => { const bar = document.querySelector('.qm-tabset'); window.scrollTo({ top: Math.max(0, bar.getBoundingClientRect().top + window.scrollY - 76), behavior: 'smooth' }); }); await sleep(1000); };
   await toTabs();
