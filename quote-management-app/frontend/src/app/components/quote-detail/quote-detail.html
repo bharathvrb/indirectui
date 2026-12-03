@@ -14,7 +14,6 @@
           <span class="qm-id-chip"><code>{{displayValue(quote.quoteRequestId)}}</code>
             <button type="button" ng-click="copyValue(quote.quoteRequestId)" ng-disabled="!canCopy(quote.quoteRequestId)" aria-label="Copy quote request ID" title="Copy quote request ID"><i class="bi" ng-class="isCopied(quote.quoteRequestId) ? 'bi-check2' : 'bi-copy'" aria-hidden="true"></i></button>
           </span>
-          <span class="qm-sub-chip" ng-if="quote.designSubStatus">Design sub-status: {{quote.designSubStatus}}</span>
         </div>
       </div>
       <div class="qm-quote-head-actions">
@@ -65,13 +64,10 @@
           <button type="button" aria-pressed="{{ui.stepFocus === chip.tone}}" ng-click="toggleStepFocus(chip.tone, true)"><b>{{chip.count}}</b> {{chip.label}}</button>
         </li>
       </ul>
-      <button type="button" class="qm-steps-toggle" ng-if="!(isFailed() && journey.spotlight)" ng-click="toggleSteps()" aria-expanded="{{ui.stepsOpen}}" aria-controls="journey-steps">
-        <i class="bi bi-list-check" aria-hidden="true"></i>{{ui.stepsOpen ? 'Hide steps' : 'Show all ' + journey.total + ' steps'}}<i class="bi bi-chevron-down qm-chev" aria-hidden="true"></i>
-      </button>
+      <button type="button" class="qm-showall" ng-if="ui.stepFocus" ng-click="showAllSteps()"><i class="bi bi-x-lg" aria-hidden="true"></i>Show all {{journey.total}}</button>
     </div>
 
-    <div class="qm-spotlight" ng-if="isFailed() && journey.spotlight" role="group" aria-labelledby="spotlight-title" id="failure-summary"
-         ng-class="{'is-open': ui.stepsOpen}" ng-click="spotlightClick($event)">
+    <div class="qm-spotlight" ng-if="isFailed() && journey.spotlight" role="group" aria-labelledby="spotlight-title" id="failure-summary">
       <span class="qm-spotlight-icon" aria-hidden="true"><i class="bi bi-x-octagon-fill"></i></span>
       <div class="qm-spotlight-body">
         <h3 id="spotlight-title">{{journey.spotlight.label}} failed</h3>
@@ -86,27 +82,10 @@
         </p>
       </div>
       <div class="qm-spotlight-actions">
-        <button type="button" id="spotlight-errors" class="btn btn-sm btn-outline-secondary" ng-click="openErrorDialog(journey.spotlight)" aria-haspopup="dialog">View errors</button>
-        <button type="button" id="spotlight-steps" class="btn btn-sm btn-outline-secondary qm-steps-toggle-inline" ng-click="toggleSteps()" aria-expanded="{{ui.stepsOpen}}" aria-controls="journey-steps">
-          <i class="bi bi-list-check me-1" aria-hidden="true"></i>{{ui.stepsOpen ? 'Hide steps' : 'All steps'}}<i class="bi bi-chevron-down qm-chev ms-1" aria-hidden="true"></i>
-        </button>
+        <button type="button" id="spotlight-errors" class="btn btn-sm btn-outline-secondary" ng-click="showStepErrors(journey.spotlight)">View details<i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button>
       </div>
     </div>
 
-    <div class="qm-steps-wrap" id="journey-steps" ng-class="{'is-open': ui.stepsOpen}"><div class="qm-steps-clip">
-    <ol class="qm-steps" aria-label="Processing steps in order">
-      <li class="qm-step" ng-repeat="step in journey.steps | filter:stepVisible track by step._key" ng-class="['is-' + step.tone, {'is-current': step === journey.current}]"
-          ng-style="{'animation-delay': ($index * 30) + 'ms'}">
-        <span class="qm-step-icon" aria-hidden="true"><i class="bi {{step.icon}}"></i></span>
-        <div class="qm-step-body">
-          <span class="qm-step-name" title="{{step.stepName}}"><span ng-repeat="part in step.parts track by $index">{{part}}<wbr></span></span>
-          <span class="qm-step-meta" ng-if="step.tone !== 'pending'">{{step.statusLabel}}</span>
-          <span class="visually-hidden" ng-if="step.tone === 'pending'">Pending</span>
-        </div>
-        <span class="qm-step-no" aria-hidden="true">{{step.order < 10 ? '0' + step.order : step.order}}</span>
-      </li>
-    </ol>
-    </div></div>
   </section>
 
   <div class="card mb-4 qm-section-card">
@@ -154,7 +133,6 @@
 
   <div ng-if="activeTab === 'customer'" role="tabpanel" id="detail-panel-customer" aria-labelledby="detail-tab-customer">
     <section class="card mb-3 qm-section-card qm-profile" aria-label="Customer profile">
-      <div class="qm-profile-banner" aria-hidden="true"><span></span><span></span><span></span></div>
       <div class="qm-profile-top">
         <span class="qm-profile-mark" aria-hidden="true">{{customerInitial()}}</span>
         <div class="qm-profile-main">
@@ -375,9 +353,11 @@
         <button type="button" class="qm-stepchip is-{{chip.tone}}" ng-repeat="chip in stepChips() track by chip.tone" ng-class="{'is-active': ui.stepFocus === chip.tone}"
                 aria-pressed="{{ui.stepFocus === chip.tone}}" ng-click="toggleStepFocus(chip.tone)"><i class="qm-dot" aria-hidden="true"></i><b>{{chip.count}}</b> {{chip.label}}</button>
       </div>
-      <p class="qm-empty-inline" ng-if="filteredProcessingSteps().length === 0">Processing steps: No records found</p>
-      <ol class="qm-steplist" ng-if="filteredProcessingSteps().length" aria-label="Processing steps">
-        <li class="qm-steprow is-{{stepTone(step)}}" ng-repeat="step in filteredProcessingSteps() track by step._key">
+      <p class="qm-empty-inline" ng-if="filteredProcessingSteps().length === 0 && !orphanErrors().length">Processing steps: No records found</p>
+      <div class="qm-filter-summary qm-steplist-filter" ng-if="errorItemId"><span><i class="bi bi-funnel-fill me-1" aria-hidden="true"></i>Product item: {{errorItemId}}</span> <button type="button" class="btn btn-sm btn-outline-secondary" ng-click="clearErrorItemFilter()">Clear</button></div>
+      <ol class="qm-steplist" ng-if="filteredProcessingSteps().length || orphanErrors().length" aria-label="Processing steps and their errors">
+        <li class="qm-steprow is-{{stepTone(step)}}" id="step-{{step._key}}" tabindex="-1" ng-class="{'is-open': isStepOpen(step) && stepErrors(step).length}"
+            ng-repeat="step in filteredProcessingSteps() track by step._key">
           <span class="qm-steprow-no">{{displayValue(step.stepOrder)}}</span>
           <span class="qm-steprow-main">
             <span class="qm-steprow-name">{{displayValue(step.stepName)}}</span>
@@ -389,60 +369,61 @@
             <span ng-if="step.startedAt">{{step.startedAt | date:'dd MMM, HH:mm:ss'}}</span>
             <span class="qm-steprow-took" ng-if="step.completedAt && stepDuration(step)">took {{stepDuration(step)}}</span>
           </span>
+          <button type="button" class="qm-steprow-errs" ng-if="stepErrors(step).length" aria-expanded="{{isStepOpen(step)}}" aria-controls="step-errors-{{step._key}}" ng-click="toggleStepOpen(step)">
+            {{stepErrors(step).length}} {{stepErrors(step).length === 1 ? 'error' : 'errors'}}<i class="bi bi-chevron-down qm-chev" aria-hidden="true"></i>
+          </button>
+          <ol class="qm-error-list qm-steprow-errors" id="step-errors-{{step._key}}" ng-if="isStepOpen(step) && stepErrors(step).length" aria-label="Errors for {{step.stepName}}, newest first">
+            <li class="qm-error" ng-repeat="row in stepErrors(step) track by row._key">
+              <span class="qm-error-icon" aria-hidden="true"><i class="bi bi-bug-fill"></i></span>
+              <div class="qm-error-main">
+                <ul class="qm-tags qm-error-tags">
+                  <li><b>Source</b>{{displayValue(row.errorSource)}}</li>
+                  <li class="qm-error-code"><b>Code</b><code>{{displayValue(row.errorCode)}}</code></li>
+                  <li ng-if="canCopy(row.httpStatusCode)"><b>HTTP status</b>{{row.httpStatusCode}}</li>
+                  <li ng-if="canCopy(row.retryAttempt)"><b>Retry attempt</b>{{row.retryAttempt}}</li>
+                  <li><b>Created</b>{{row.createdAt ? (row.createdAt | date:'dd MMM yyyy HH:mm:ss') : '—'}}</li>
+                </ul>
+                <p class="qm-error-line"><span class="qm-lbl">Message</span><span class="qm-error-message">{{displayValue(row.errorMessage)}}</span></p>
+                <p class="qm-error-line" ng-if="canCopy(row.errorDetail)"><span class="qm-lbl">Detail</span><span class="qm-error-detail">{{row.errorDetail}}</span></p>
+                <div class="qm-error-links" ng-if="row.siteId || row.itemId || row.contactId !== null">
+                  <span class="qm-error-links-label">Jump to</span>
+                  <button type="button" class="qm-link-pill" ng-if="row.siteId" ng-click="jumpToSite(row.siteId)"><i class="bi bi-geo-alt" aria-hidden="true"></i>Site</button>
+                  <button type="button" class="qm-link-pill" ng-if="row.itemId" ng-click="jumpToItem(row.itemId, row.siteId)"><i class="bi bi-box-seam" aria-hidden="true"></i>Item</button>
+                  <button type="button" class="qm-link-pill" ng-if="row.contactId !== null" ng-click="jumpToContact(row.contactId)"><i class="bi bi-person" aria-hidden="true"></i>Contact</button>
+                </div>
+              </div>
+            </li>
+          </ol>
+          <p class="qm-steprow-noerrors" ng-if="stepTone(step) === 'failure' && !stepErrors(step).length">QuoteData sent no error details for this step.</p>
+        </li>
+        <li class="qm-steprow qm-steprow-orphans" ng-if="orphanErrors().length && !ui.stepFocus">
+          <span class="qm-steprow-no"><i class="bi bi-bug" aria-hidden="true"></i></span>
+          <span class="qm-steprow-main"><span class="qm-steprow-name">Other errors</span><span class="qm-steprow-scope">Not tied to a step</span></span>
+          <ol class="qm-error-list qm-steprow-errors" aria-label="Errors not tied to a step, newest first">
+            <li class="qm-error" ng-repeat="row in orphanErrors() track by row._key">
+              <span class="qm-error-icon" aria-hidden="true"><i class="bi bi-bug-fill"></i></span>
+              <div class="qm-error-main">
+                <ul class="qm-tags qm-error-tags">
+                  <li><b>Source</b>{{displayValue(row.errorSource)}}</li>
+                  <li class="qm-error-code"><b>Code</b><code>{{displayValue(row.errorCode)}}</code></li>
+                  <li ng-if="canCopy(row.httpStatusCode)"><b>HTTP status</b>{{row.httpStatusCode}}</li>
+                  <li ng-if="canCopy(row.retryAttempt)"><b>Retry attempt</b>{{row.retryAttempt}}</li>
+                  <li><b>Created</b>{{row.createdAt ? (row.createdAt | date:'dd MMM yyyy HH:mm:ss') : '—'}}</li>
+                </ul>
+                <p class="qm-error-line"><span class="qm-lbl">Message</span><span class="qm-error-message">{{displayValue(row.errorMessage)}}</span></p>
+                <p class="qm-error-line" ng-if="canCopy(row.errorDetail)"><span class="qm-lbl">Detail</span><span class="qm-error-detail">{{row.errorDetail}}</span></p>
+                <div class="qm-error-links" ng-if="row.siteId || row.itemId || row.contactId !== null">
+                  <span class="qm-error-links-label">Jump to</span>
+                  <button type="button" class="qm-link-pill" ng-if="row.siteId" ng-click="jumpToSite(row.siteId)"><i class="bi bi-geo-alt" aria-hidden="true"></i>Site</button>
+                  <button type="button" class="qm-link-pill" ng-if="row.itemId" ng-click="jumpToItem(row.itemId, row.siteId)"><i class="bi bi-box-seam" aria-hidden="true"></i>Item</button>
+                  <button type="button" class="qm-link-pill" ng-if="row.contactId !== null" ng-click="jumpToContact(row.contactId)"><i class="bi bi-person" aria-hidden="true"></i>Contact</button>
+                </div>
+              </div>
+            </li>
+          </ol>
         </li>
       </ol>
     </div>
-  </div>
-
-  <div ng-if="activeTab === 'errors'" role="tabpanel" id="detail-panel-errors" aria-labelledby="detail-tab-errors">
-    <div class="qm-filter-summary mb-3" ng-if="errorItemId"><span><i class="bi bi-funnel-fill me-1" aria-hidden="true"></i>Product item: {{errorItemId}}</span> <button class="btn btn-sm btn-outline-secondary" ng-click="clearErrorItemFilter()">Clear item filter</button></div>
-    <div class="card mb-3 qm-section-card">
-      <div class="card-body">
-        <div class="row g-2 align-items-end">
-          <div class="col-md-3">
-            <label for="error-source" class="form-label small text-muted mb-1">Error Source</label>
-            <select id="error-source" class="form-select form-select-sm" ng-model="errorFilters.source">
-              <option value="">All</option>
-              <option ng-repeat="source in errorSourceOptions" value="{{source}}">{{source}}</option>
-            </select>
-          </div>
-          <div class="col-md-3">
-            <label for="error-code" class="form-label small text-muted mb-1">Error Code</label>
-            <select id="error-code" class="form-select form-select-sm" ng-model="errorFilters.code">
-              <option value="">All</option>
-              <option ng-repeat="code in errorCodeOptions" value="{{code}}">{{code}}</option>
-            </select>
-          </div>
-          <div class="col-md-2">
-            <button class="btn btn-sm btn-outline-secondary w-100" ng-click="clearErrorFilters()">Clear error filters</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="card qm-section-card" ng-if="filteredErrors().length === 0"><div class="qm-empty-inline">Errors: No records found</div></div>
-    <ol class="qm-error-list" aria-label="Errors, newest first">
-      <li class="qm-error" ng-repeat="row in filteredErrors() track by row._key">
-        <span class="qm-error-icon" aria-hidden="true"><i class="bi bi-bug-fill"></i></span>
-        <div class="qm-error-main">
-          <ul class="qm-tags qm-error-tags">
-            <li><b>Source</b>{{displayValue(row.errorSource)}}</li>
-            <li class="qm-error-code"><b>Code</b><code>{{displayValue(row.errorCode)}}</code></li>
-            <li ng-if="canCopy(row.httpStatusCode)"><b>HTTP status</b>{{row.httpStatusCode}}</li>
-            <li ng-if="canCopy(row.retryAttempt)"><b>Retry attempt</b>{{row.retryAttempt}}</li>
-            <li><b>Created</b>{{row.createdAt ? (row.createdAt | date:'dd MMM yyyy HH:mm:ss') : '—'}}</li>
-          </ul>
-          <p class="qm-error-line"><span class="qm-lbl">Message</span><span class="qm-error-message">{{displayValue(row.errorMessage)}}</span></p>
-          <p class="qm-error-line" ng-if="canCopy(row.errorDetail)"><span class="qm-lbl">Detail</span><span class="qm-error-detail">{{row.errorDetail}}</span></p>
-          <div class="qm-error-links" ng-if="row.siteId || row.itemId || row.contactId !== null">
-            <span class="qm-error-links-label">Jump to</span>
-            <button class="qm-link-pill" ng-if="row.siteId" ng-click="jumpToSite(row.siteId)"><i class="bi bi-geo-alt" aria-hidden="true"></i>Site</button>
-            <button class="qm-link-pill" ng-if="row.itemId" ng-click="jumpToItem(row.itemId, row.siteId)"><i class="bi bi-box-seam" aria-hidden="true"></i>Item</button>
-            <button class="qm-link-pill" ng-if="row.contactId !== null" ng-click="jumpToContact(row.contactId)"><i class="bi bi-person" aria-hidden="true"></i>Contact</button>
-          </div>
-        </div>
-      </li>
-    </ol>
   </div>
 
   <div ng-if="activeTab === 'events'" role="tabpanel" id="detail-panel-events" aria-labelledby="detail-tab-events">
@@ -594,41 +575,6 @@
     </section>
   </div>
 
-<div class="recovery-dialog-backdrop" ng-if="errorDialog.open" ng-click="closeErrorDialog()">
-  <section id="error-dialog" class="recovery-dialog qm-error-dialog" role="dialog" aria-modal="true" aria-labelledby="error-dialog-title"
-           ng-click="$event.stopPropagation()" ng-keydown="errorDialogKeydown($event)">
-    <div class="qm-dialog-head">
-      <i class="bi bi-bug-fill is-error" aria-hidden="true"></i>
-      <div>
-        <h2 id="error-dialog-title">{{stepLabel(errorDialog.step.stepName)}} errors</h2>
-        <p class="small text-muted mb-0">{{errorDialog.rows.length}} {{errorDialog.rows.length === 1 ? 'error' : 'errors'}} for this step, newest first.</p>
-      </div>
-    </div>
-    <div class="qm-dialog-body">
-      <p class="qm-empty-inline" ng-if="!errorDialog.rows.length">QuoteData sent no error details for this step.</p>
-      <ol class="qm-error-list qm-error-dialog-list" aria-label="Errors for this step">
-        <li class="qm-error" ng-repeat="row in errorDialog.rows track by row._key">
-          <span class="qm-error-icon" aria-hidden="true"><i class="bi bi-bug-fill"></i></span>
-          <div class="qm-error-main">
-            <ul class="qm-tags qm-error-tags">
-              <li><b>Source</b>{{displayValue(row.errorSource)}}</li>
-              <li class="qm-error-code"><b>Code</b><code>{{displayValue(row.errorCode)}}</code></li>
-              <li ng-if="canCopy(row.httpStatusCode)"><b>HTTP status</b>{{row.httpStatusCode}}</li>
-              <li ng-if="canCopy(row.retryAttempt)"><b>Retry attempt</b>{{row.retryAttempt}}</li>
-              <li><b>Created</b>{{row.createdAt ? (row.createdAt | date:'dd MMM yyyy HH:mm:ss') : '—'}}</li>
-            </ul>
-            <p class="qm-error-line"><span class="qm-lbl">Message</span><span class="qm-error-message">{{displayValue(row.errorMessage)}}</span></p>
-            <p class="qm-error-line" ng-if="canCopy(row.errorDetail)"><span class="qm-lbl">Detail</span><span class="qm-error-detail">{{row.errorDetail}}</span></p>
-          </div>
-        </li>
-      </ol>
-    </div>
-    <div class="qm-dialog-foot">
-      <button type="button" class="btn btn-outline-secondary" ng-click="showAllErrors()">All errors</button>
-      <button type="button" id="error-dialog-close" class="btn btn-primary" ng-click="closeErrorDialog()">Close</button>
-    </div>
-  </section>
-</div>
 
 <div class="recovery-dialog-backdrop" ng-if="retry.open" ng-click="closeRetryDialog()">
   <section id="retry-dialog" class="recovery-dialog" role="dialog" aria-modal="true" aria-labelledby="retry-dialog-title"

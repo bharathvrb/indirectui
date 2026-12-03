@@ -34,7 +34,6 @@
           <th scope="col">External ID</th>
           <th scope="col">Category</th>
           <th scope="col">State</th>
-          <th scope="col">Design Status</th>
           <th scope="col">Customer Name</th>
           <th scope="col">Channel Type</th>
           <th scope="col">Created At</th>
@@ -44,12 +43,12 @@
       </thead>
       <tbody ng-if="$ctrl.loading" aria-hidden="true">
         <tr ng-repeat="n in [1,2,3,4,5,6] track by $index">
-          <td colspan="10" class="py-3"><div class="qm-skeleton-line" ng-style="{width: (100 - ($index % 3) * 18) + '%'}"></div></td>
+          <td colspan="9" class="py-3"><div class="qm-skeleton-line" ng-style="{width: (100 - ($index % 3) * 18) + '%'}"></div></td>
         </tr>
       </tbody>
       <tbody ng-if="!$ctrl.loading && $ctrl.ready">
         <tr ng-if="!$ctrl.rows.length">
-          <td colspan="10" class="py-5">
+          <td colspan="9" class="py-5">
             <div class="qm-empty-state">
               <i class="bi bi-inbox" aria-hidden="true"></i>
               <div class="fw-semibold mt-2">{{$ctrl.emptyMessage || 'No records found — Quotes'}}</div>
@@ -67,7 +66,6 @@
           <td><code class="qm-id-muted">{{$ctrl.value(row.externalId)}}</code></td>
           <td>{{$ctrl.value(row.category)}}</td>
           <td><span class="badge" ng-class="$ctrl.stateClass(row.state)">{{$ctrl.stateLabel(row.state)}}</span></td>
-          <td>{{$ctrl.value(row.designStatus)}}</td>
           <td class="qm-customer-cell">{{$ctrl.value(row.customerName)}}</td>
           <td>{{$ctrl.value(row.channelType)}}</td>
           <td class="qm-date-cell">{{row.createdAt ? (row.createdAt | date:'dd MMM yyyy, HH:mm') : '—'}}</td>
