@@ -65,6 +65,9 @@
         </li>
       </ul>
       <button type="button" class="qm-showall" ng-if="ui.stepFocus" ng-click="showAllSteps()"><i class="bi bi-x-lg" aria-hidden="true"></i>Show all {{journey.total}}</button>
+      <button type="button" class="qm-steps-toggle" id="journey-steps-toggle" ng-click="toggleSteps()" aria-expanded="{{ui.stepsOpen}}" aria-controls="journey-steps">
+        <i class="bi bi-list-check" aria-hidden="true"></i>{{ui.stepsOpen ? 'Hide steps' : 'Show all ' + journey.total + ' steps'}}<i class="bi bi-chevron-down qm-chev" aria-hidden="true"></i>
+      </button>
     </div>
 
     <div class="qm-spotlight" ng-if="isFailed() && journey.spotlight" role="group" aria-labelledby="spotlight-title" id="failure-summary">
@@ -86,6 +89,21 @@
       </div>
     </div>
 
+    <div class="qm-steps-wrap" id="journey-steps" ng-class="{'is-open': ui.stepsOpen}"><div class="qm-steps-clip">
+    <ol class="qm-steps" aria-label="Processing steps in order">
+      <li class="qm-step" ng-repeat="step in journey.steps | filter:stepVisible track by step._key" ng-class="['is-' + step.tone, {'is-current': step === journey.current}]"
+          ng-style="{'animation-delay': ($index * 30) + 'ms'}">
+        <button type="button" class="qm-step-open" ng-click="showStepErrors(step)" aria-label="Open {{step.stepName}} ({{step.statusLabel}}) in the Processing tab"></button>
+        <span class="qm-step-icon" aria-hidden="true"><i class="bi {{step.icon}}"></i></span>
+        <div class="qm-step-body">
+          <span class="qm-step-name" title="{{step.stepName}}"><span ng-repeat="part in step.parts track by $index">{{part}}<wbr></span></span>
+          <span class="qm-step-meta" ng-if="step.tone !== 'pending'">{{step.statusLabel}}</span>
+          <span class="visually-hidden" ng-if="step.tone === 'pending'">Pending</span>
+        </div>
+        <span class="qm-step-no" aria-hidden="true">{{step.order < 10 ? '0' + step.order : step.order}}</span>
+      </li>
+    </ol>
+    </div></div>
   </section>
 
   <div class="card mb-4 qm-section-card">

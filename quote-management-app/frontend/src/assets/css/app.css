@@ -1358,3 +1358,6 @@ body.is-login .app-topbar .qm-topbar-actions { margin-left: auto; }
 .qm-state-panel.is-info > i { background: var(--qm-primary-soft); color: var(--qm-primary); box-shadow: 0 0 0 10px color-mix(in srgb, var(--qm-primary-soft) 45%, transparent); }
 /* Opened from a Dynamics case: one quote only, so no menu; the content uses the full width. */
 body.is-case .app-topbar, body.is-case .app-content { margin-left: 0 !important; }
+/* Step tiles in the summary card: each one opens that step in the Processing tab. */
+.qm-step-open { position: absolute; inset: 0; z-index: 1; width: 100%; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
+.qm-step-open:focus-visible { outline: 3px solid var(--qm-primary); outline-offset: 2px; }

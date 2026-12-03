@@ -85,12 +85,30 @@ describe('Quote journey, quote retry and Mark completed', function() {
   function rowNames(page) { return Array.prototype.map.call(page.querySelectorAll('#detail-panel-processing .qm-steprow:not(.qm-steprow-orphans) .qm-steprow-name'), function(n) { return n.textContent.trim(); }); }
 
   describe('the summary card and the one Processing tab', function() {
-    it('shows the failure once, with a single action, and no step grid or step-list toggles in the card', function() {
+    it('shows the failure once, with a single action, and the coloured step tiles behind one Show all / Hide steps button', function() {
       var page = start();
       expect(page.querySelectorAll('.qm-spotlight').length).toBe(1);
       expect(page.querySelectorAll('.qm-spotlight-actions button').length).toBe(1);
       expect(page.querySelector('#spotlight-errors').textContent).toContain('View details');
-      expect(page.querySelector('.qm-steps, .qm-steps-wrap, .qm-steps-toggle, #spotlight-steps')).toBeNull();
+      expect(page.querySelector('#spotlight-steps')).toBeNull();
+      var toggle = page.querySelector('#journey-steps-toggle');
+      expect(toggle.textContent).toContain('Show all 5 steps');
+      expect(page.querySelector('#journey-steps').classList.contains('is-open')).toBe(false);
+      click(toggle);
+      expect(toggle.textContent).toContain('Hide steps');
+      expect(page.querySelector('#journey-steps').classList.contains('is-open')).toBe(true);
+      var tiles = page.querySelectorAll('#journey-steps .qm-step');
+      expect(Array.prototype.map.call(tiles, function(t) { return /is-(\w+)/.exec(t.className)[1]; })).toEqual(['success', 'success', 'failure', 'pending', 'pending']);
+      expect(tiles[0].textContent).toContain('Success');
+      expect(tiles[2].textContent).toContain('Failed');
+    });
+
+    it('opens a step in the Processing tab when its tile is clicked', function() {
+      var page = start();
+      click(page.querySelector('#journey-steps-toggle'));
+      click(page.querySelector('#journey-steps .qm-step.is-failure .qm-step-open'));
+      expect(scope.activeTab).toBe('processing');
+      expect(page.querySelector('#detail-panel-processing .qm-steprow.is-failure').classList.contains('is-open')).toBe(true);
     });
 
     it('has no Errors tab and no errors pop-up: the failed step and its errors are in the Processing tab', function() {
@@ -245,13 +263,15 @@ describe('Quote journey, quote retry and Mark completed', function() {
   });
 
   describe('the step counts as filters', function() {
-    it('turns each count in the summary card into a button that opens the Processing tab showing only those steps', function() {
+    it('turns each count in the summary card into a button that opens the coloured tiles showing only those steps', function() {
       var page = start();
       var chips = page.querySelectorAll('.qm-journey-counts li button');
       expect(Array.prototype.map.call(chips, function(b) { return b.textContent.replace(/\s+/g, ' ').trim(); })).toEqual(['2 success', '1 failed', '2 pending']);
       expect(page.querySelector('.qm-showall')).toBeNull();
       click(page.querySelector('.qm-journey-counts .is-pending button'));
-      expect(scope.activeTab).toBe('processing');
+      expect(page.querySelector('#journey-steps').classList.contains('is-open')).toBe(true);
+      expect(Array.prototype.map.call(page.querySelectorAll('#journey-steps .qm-step .qm-step-name'), function(n) { return n.textContent.trim(); })).toEqual(['ADD_SITE', 'CONTRACT_GENERATION']);
+      scope.setTab('processing'); root.$digest();
       expect(rowNames(page)).toEqual(['ADD_SITE', 'CONTRACT_GENERATION']);
       expect(page.querySelector('.qm-journey-counts .is-pending button').getAttribute('aria-pressed')).toBe('true');
       expect(page.querySelector('.qm-journey-counts .is-success button').getAttribute('aria-pressed')).toBe('false');
@@ -261,6 +281,7 @@ describe('Quote journey, quote retry and Mark completed', function() {
     it('brings every step back from the card\'s Show all button, the tab\'s All button, or a second click on the same count', function() {
       var page = start();
       click(page.querySelector('.qm-journey-counts .is-failure button'));
+      scope.setTab('processing'); root.$digest();
       expect(rowNames(page)).toEqual(['CREATE_PROPOSAL']);
       click(page.querySelector('.qm-showall'));
       expect(rowNames(page).length).toBe(5);
@@ -338,7 +359,7 @@ describe('Quote journey, quote retry and Mark completed', function() {
     });
 
     it('says how long a finished step took, and shows nothing for a step that has not run', function() {
-      expect(scope).toBeDefined();
+      start();
       var step = function(a, b) { return { startedAt: a, completedAt: b }; };
       expect(scope.stepDuration(step('2026-10-30T16:20:11', '2026-10-30T16:20:41'))).toBe('30 s');
       expect(scope.stepDuration(step('2026-10-30T16:20:11', '2026-10-30T16:25:11'))).toBe('5 min');
