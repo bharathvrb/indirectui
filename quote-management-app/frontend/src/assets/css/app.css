@@ -1262,7 +1262,11 @@ body.is-login .app-topbar .qm-topbar-actions { margin-left: auto; }
 .qm-sring-failed { stroke: #e5546b; }
 .qm-sring-completed { stroke: var(--qm-green); }
 .qm-sring-other { stroke: #94a3b8; }
-.qm-sring-mid { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; pointer-events: none; }
+.qm-sring-mid { position: absolute; inset: 24px; display: grid; align-content: center; justify-items: center; border: 0; border-radius: 50%; background: transparent; color: inherit; font: inherit; pointer-events: none; transition: background .15s; }
+.qm-sring-mid:not(:disabled) { pointer-events: auto; cursor: pointer; }
+.qm-sring-mid:not(:disabled):hover { background: var(--qm-primary-soft); }
+.qm-sring-mid:not(:disabled) span { color: var(--qm-primary); }
+.qm-sring-mid:focus-visible { outline: 3px solid var(--qm-primary); outline-offset: 2px; }
 .qm-sring-total { font-family: var(--qm-display); font-size: 2.75rem; font-weight: 800; letter-spacing: -.04em; line-height: 1; font-variant-numeric: tabular-nums; }
 .qm-sring-mid span { margin-top: 5px; color: var(--qm-muted); font-size: var(--fs-label); font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 .qm-sring-legend { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 22px; }
