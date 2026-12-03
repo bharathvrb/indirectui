@@ -41,9 +41,9 @@ angular.module('quoteManagement')
       ctrl.files = { poster: 'assets/media/quote-management-tour.jpg', mp4: 'assets/media/quote-management-tour.mp4', webm: 'assets/media/quote-management-tour.webm' };
       // Chapter start times in seconds, matching the recorded tour (src/assets/media/quote-management-tour.mp4 and .webm).
       ctrl.chapters = [
-        { label: 'Sign in', time: 0 }, { label: 'Home', time: 10.2 }, { label: 'Filters', time: 22 }, { label: 'Open a quote', time: 34.7 },
-        { label: 'Journey and errors', time: 48.2 }, { label: 'Mark completed', time: 66.5 }, { label: 'Tabs', time: 80.5 },
-        { label: 'Search', time: 120.2 }, { label: 'Support tickets', time: 133.8 }
+        { label: 'Sign in', time: 0 }, { label: 'Home', time: 10.1 }, { label: 'Filters', time: 21.8 }, { label: 'Open a quote', time: 34.6 },
+        { label: 'Journey and errors', time: 48.7 }, { label: 'Mark completed', time: 58.7 }, { label: 'Tabs', time: 72.7 },
+        { label: 'Search', time: 109 }, { label: 'Support tickets', time: 124.4 }
       ];
       ctrl.open = function() {
         returnFocus = document.activeElement;

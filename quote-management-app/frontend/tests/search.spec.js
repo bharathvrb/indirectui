@@ -407,7 +407,7 @@ describe('Unified quote search workspace', function() {
       expect(toggle.getAttribute('aria-expanded')).toBe('true');
       expect(toggle.textContent).toContain('Hide');
       expect(panel.classList.contains('is-open')).toBe(true);
-      ['quote-state', 'quote-design', 'quote-category', 'quote-channel', 'quote-from', 'quote-to'].forEach(function(id) {
+      ['quote-state', 'quote-category', 'quote-channel', 'quote-from', 'quote-to'].forEach(function(id) {
         expect(panel.querySelector('#' + id)).not.toBeNull();
       });
       angular.element(toggle).triggerHandler('click');
@@ -440,7 +440,7 @@ describe('Unified quote search workspace', function() {
     it('are text boxes with an all-values placeholder and a list of suggestions, not fixed menus', function() {
       start('QuoteListCtrl', '/quotes');
       var page = mount();
-      var placeholders = { 'quote-state': 'All states', 'quote-design': 'All design statuses', 'quote-category': 'All categories', 'quote-channel': 'All channels' };
+      var placeholders = { 'quote-state': 'All states', 'quote-category': 'All categories', 'quote-channel': 'All channels' };
       Object.keys(placeholders).forEach(function(id) {
         var input = page.querySelector('#' + id);
         expect(input.tagName).toBe('INPUT');
@@ -459,7 +459,7 @@ describe('Unified quote search workspace', function() {
 
     it('send what was typed once it is committed, matched to the spelling QuoteData uses, and drop it when cleared', function() {
       start('QuoteListCtrl', '/quotes', {}); // without a page mode the filters are sent to the backend (Home filters locally)
-      resolve(0, [{ quoteRequestId: 'Q-1', category: 'Disconnect', channelType: 'DIRECT', designStatus: 'IN_DESIGN', state: 'FAILURE' }]);
+      resolve(0, [{ quoteRequestId: 'Q-1', category: 'Disconnect', channelType: 'DIRECT', state: 'FAILURE' }]);
       mount();
       type('quote-state', 'failed');
       expect(requests[1].params.state).toBe('FAILED');
@@ -468,10 +468,8 @@ describe('Unified quote search workspace', function() {
       expect(requests[2].params.state).toBe('FAILURE');
       type('quote-category', '  disconnect ');
       expect(requests[3].params.category).toBe('Disconnect');
-      type('quote-design', 'in_design');
-      expect(requests[4].params.designStatus).toBe('IN_DESIGN');
       type('quote-channel', 'Wholesale-Partner');
-      expect(requests[5].params.channelType).toBe('Wholesale-Partner'); // a value this browser has not seen is still sent
+      expect(requests[4].params.channelType).toBe('Wholesale-Partner'); // a value this browser has not seen is still sent
       type('quote-state', '');
       type('quote-category', '');
       expect(requests[requests.length - 1].params.state).toBeUndefined();
@@ -491,7 +489,7 @@ describe('Unified quote search workspace', function() {
 
     it('keep suggesting values seen earlier, so a filtered list does not leave a single choice', function() {
       start('QuoteListCtrl', '/quotes');
-      resolve(0, [{ quoteRequestId: 'A', category: 'Disconnect' }, { quoteRequestId: 'B', category: 'NEW_QUOTE', channelType: 'DIRECT', designStatus: 'IN_DESIGN' }]);
+      resolve(0, [{ quoteRequestId: 'A', category: 'Disconnect' }, { quoteRequestId: 'B', category: 'NEW_QUOTE', channelType: 'DIRECT' }]);
       scope.$destroy();
       requests.length = 0;
       // A later visit loads a list that holds one category only.
@@ -500,7 +498,7 @@ describe('Unified quote search workspace', function() {
       resolve(0, [{ quoteRequestId: 'C', category: 'Enterprise Multi-Site' }]);
       expect(scope.categoryOptions).toEqual(['Disconnect', 'Enterprise Multi-Site', 'NEW_QUOTE']);
       expect(scope.channelTypeOptions).toEqual(['DIRECT']);
-      expect(scope.designStatusOptions).toEqual(['IN_DESIGN']);
+      expect(scope.designStatusOptions).toBeUndefined();
     });
 
     it('cope with unavailable or corrupted stored suggestions', function() {
@@ -532,12 +530,12 @@ describe('Unified quote search workspace', function() {
 
   it('normalizes optional columns and known response aliases without inventing fields', function() {
     var page = view.readPage({
-      quotes: [{ QUOTE_REQUEST_ID: 'Q-1', STATE: 'inProgress', DESIGN_STATUS: 'REVIEW', UPDATED_AT: '2026-04-20', skyTicketNumber: 'SKY-1' }],
+      quotes: [{ QUOTE_REQUEST_ID: 'Q-1', STATE: 'inProgress', UPDATED_AT: '2026-04-20', skyTicketNumber: 'SKY-1' }],
       totalElements: 1, totalPages: 1, number: 0, size: 25
     }, { page: 0, size: 25 });
     expect(page.items[0].quoteRequestId).toBe('Q-1');
     expect(page.items[0].state).toBe('IN_PROGRESS');
-    expect(page.items[0].designStatus).toBe('REVIEW');
+    expect(page.items[0].designStatus).toBeUndefined();
     expect(page.items[0].updatedAt).toBe('2026-04-20');
     expect(page.items[0].customerName).toBeNull();
     expect(page.items[0].supportTicketNumber).toBe('SKY-1');
@@ -1103,7 +1101,7 @@ describe('Unified quote search workspace', function() {
     });
 
     it('still scopes the one request when the address holds a filter; that filter is applied to the loaded quotes', function() {
-      ['/quotes?state=FAILED', '/quotes?designStatus=IN_DESIGN', '/quotes?fromDate=2026-01-01', '/quotes?channelType=DIRECT'].forEach(function(url) {
+      ['/quotes?state=FAILED', '/quotes?fromDate=2026-01-01', '/quotes?channelType=DIRECT'].forEach(function(url) {
         requests.length = 0;
         start('QuoteListCtrl', url);
         expect(requests.length).toBe(1);
@@ -1418,6 +1416,21 @@ describe('Unified quote search workspace', function() {
       expect(page.querySelector('a.qm-search-link, #tour-open')).toBeNull();
     });
 
+    it('Search has no Refresh button and no repeated subtitle, and Clear sits next to Search like on Sales Support Tickets; Home keeps Refresh', function() {
+      window.APP_CONFIG.quoteDataLookupOnly = true;
+      start('QuoteListCtrl', '/search');
+      var page = mount();
+      expect(page.querySelector('.qm-head-actions .qm-action-btn')).toBeNull();
+      expect(page.querySelector('.qm-subtitle')).toBeNull();
+      expect(page.querySelectorAll('.qm-lookup-tile small').length).toBe(1); // only Support ticket explains itself
+      var buttons = Array.prototype.map.call(page.querySelectorAll('.qm-omnibar > button'), function(b) { return b.textContent.trim(); });
+      expect(buttons).toEqual(['Search', 'Clear']);
+      scope.$destroy();
+      start('QuoteListCtrl', '/quotes');
+      page = mount();
+      expect(page.querySelector('.qm-head-actions .qm-action-btn').textContent).toContain('Refresh');
+    });
+
     it('Search starts with Look up by: one tile per lookup type, no value field, no request and no filters', function() {
       window.APP_CONFIG.quoteDataLookupOnly = true;
       start('QuoteListCtrl', '/search');
@@ -1698,13 +1711,12 @@ describe('Unified quote search workspace', function() {
   });
 
   it('preserves selected and previously observed filter options on empty pages', function() {
-    start('QuoteListCtrl', '/quotes?category=Saved&designStatus=REVIEW&channelType=Partner');
-    resolve(0, [{ quoteRequestId: 'Q-1', category: 'Observed', channelType: 'Direct', designStatus: 'DESIGNED' }]);
+    start('QuoteListCtrl', '/quotes?category=Saved&channelType=Partner');
+    resolve(0, [{ quoteRequestId: 'Q-1', category: 'Observed', channelType: 'Direct' }]);
     scope.refresh();
     resolve(1, []);
     expect(scope.categoryOptions).toEqual(['Observed', 'Saved']);
     expect(scope.channelTypeOptions).toEqual(['Direct', 'Partner']);
-    expect(scope.designStatusOptions).toEqual(['DESIGNED', 'REVIEW']);
     expect(scope.filters.category).toBe('Saved');
   });
 
@@ -1812,18 +1824,18 @@ describe('Unified quote search workspace', function() {
     expect(scope.validationError).toBeNull();
   });
 
-  it('renders all ten required columns and missing optional values in the shared component', function() {
+  it('renders all nine required columns and missing optional values in the shared component', function() {
     start();
-    resolve(0, [{ quoteRequestId: 'Q /1', externalId: 'EXT-1', state: null, designStatus: null, updatedAt: null }]);
+    resolve(0, [{ quoteRequestId: 'Q /1', externalId: 'EXT-1', state: null, updatedAt: null }]);
     var table = renderTable();
     var headings = Array.prototype.map.call(table.querySelectorAll('thead th'), function(node) { return node.textContent; });
-    expect(headings).toEqual(['Quote Request ID', 'External ID', 'Category', 'State', 'Design Status', 'Customer Name',
+    expect(headings).toEqual(['Quote Request ID', 'External ID', 'Category', 'State', 'Customer Name',
       'Channel Type', 'Created At', 'Updated At', 'Support Ticket Number']);
     var cells = table.querySelectorAll('tbody td');
-    expect(cells.length).toBe(10);
+    expect(cells.length).toBe(9);
     expect(cells[3].textContent.trim()).toBe('—');
     expect(cells[4].textContent.trim()).toBe('—');
-    expect(cells[8].textContent.trim()).toBe('—');
+    expect(cells[7].textContent.trim()).toBe('—');
     expect(cells[0].querySelector('a').getAttribute('href')).toBe('#!/quotes/Q%20%2F1');
   });
 

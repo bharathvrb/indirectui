@@ -4,7 +4,7 @@
     <div class="qm-page-head">
       <div>
         <h1 id="quotes-heading" class="qm-title">{{pageMode === 'search' ? 'Search' : 'Quotes'}}</h1>
-        <p class="qm-subtitle mb-0 mt-1">{{pageMode === 'home' ? 'Filter the list and open a quote to see its status, steps and errors.' : 'Choose what to look up by, then enter its value to open the quote.'}}</p>
+        <p class="qm-subtitle mb-0 mt-1" ng-if="pageMode === 'home'">Filter the list and open a quote to see its status, steps and errors.</p>
       </div>
       <div class="qm-head-actions">
         <div class="qm-size-menu" ng-if="pageMode === 'home' && listEnabled">
@@ -25,7 +25,7 @@
             </div>
           </div>
         </div>
-        <button type="button" class="btn btn-primary qm-action-btn" ng-click="refresh()" ng-disabled="(lookupOnly || requireTerm) && !searchTerm" ng-if="listEnabled">
+        <button type="button" class="btn btn-primary qm-action-btn" ng-click="refresh()" ng-if="listEnabled && pageMode === 'home'">
           <i class="bi bi-arrow-clockwise me-1" aria-hidden="true" ng-class="{'qm-spin': loading}"></i>Refresh
         </button>
       </div>
@@ -36,13 +36,13 @@
       <p id="lookup-by-label" class="qm-lookup-label"><span class="qm-lookup-no" aria-hidden="true">1</span>Look up by</p>
       <div class="qm-lookup-grid">
         <button type="button" class="qm-lookup-tile" ng-class="{'is-selected': searchBy === 'quoteRequestId'}" aria-pressed="{{searchBy === 'quoteRequestId'}}" ng-click="useSearchType('quoteRequestId')">
-          <i class="bi bi-fingerprint" aria-hidden="true"></i><span><strong>Quote request ID</strong><small>Opens one quote</small></span>
+          <i class="bi bi-fingerprint" aria-hidden="true"></i><span><strong>Quote request ID</strong></span>
         </button>
         <button type="button" class="qm-lookup-tile" ng-class="{'is-selected': searchBy === 'externalId'}" aria-pressed="{{searchBy === 'externalId'}}" ng-click="useSearchType('externalId')">
-          <i class="bi bi-hash" aria-hidden="true"></i><span><strong>External ID</strong><small>Opens one quote</small></span>
+          <i class="bi bi-hash" aria-hidden="true"></i><span><strong>External ID</strong></span>
         </button>
         <button type="button" class="qm-lookup-tile" ng-class="{'is-selected': searchBy === 'proposalId'}" aria-pressed="{{searchBy === 'proposalId'}}" ng-click="useSearchType('proposalId')">
-          <i class="bi bi-file-earmark-text" aria-hidden="true"></i><span><strong>Proposal ID</strong><small>Opens one quote</small></span>
+          <i class="bi bi-file-earmark-text" aria-hidden="true"></i><span><strong>Proposal ID</strong></span>
         </button>
         <button type="button" class="qm-lookup-tile" ng-if="!lookupOnly" ng-class="{'is-selected': searchBy === 'text'}" aria-pressed="{{searchBy === 'text'}}" ng-click="useSearchType('text')">
           <i class="bi bi-search" aria-hidden="true"></i><span><strong>Other fields</strong><small>Customer, opportunity or ticket</small></span>
@@ -70,10 +70,10 @@
                  autocomplete="off" aria-describedby="quote-search-help quote-search-feedback" ng-attr-aria-invalid="{{!!searchError}}">
         </div>
         <button type="submit" class="btn btn-primary"><i class="bi bi-arrow-repeat qm-spin me-2" aria-hidden="true" ng-if="loading"></i>Search</button>
+        <button type="button" class="btn btn-outline-secondary" ng-click="clearFilters()">Clear</button>
       </div>
       <div class="qm-omnibar-foot">
-        <div id="quote-search-help" class="form-text">{{searchBy === 'text' ? 'Searches quotes by customer, opportunity or ticket number.' : 'Opens the quote with exactly this ' + typeLabel() + '.'}}</div>
-        <button type="button" class="qm-clear" ng-click="clearFilters()"><i class="bi bi-x-circle" aria-hidden="true"></i>Clear</button>
+        <div id="quote-search-help" class="form-text" ng-if="searchBy !== 'text'">Opens the quote with exactly this {{typeLabel()}}.</div>
       </div>
       <div id="quote-search-feedback" class="qm-search-error" role="alert" ng-if="searchError">{{searchError}}</div>
     </div>
@@ -122,12 +122,6 @@
           <input id="quote-state" type="text" class="form-control" list="quote-state-list" autocomplete="off" placeholder="All states" ng-model="filters.state"
                  ng-model-options="{ updateOn: 'change blur' }" ng-change="applyFilters()" ng-disabled="isExactLookup()">
           <datalist id="quote-state-list"><option ng-repeat="option in stateOptions track by option" value="{{option}}" label="{{getStateLabel(option)}}"></option></datalist>
-        </div>
-        <div class="col-6 col-lg-3">
-          <label for="quote-design" class="form-label">Design status</label>
-          <input id="quote-design" type="text" class="form-control" list="quote-design-list" autocomplete="off" placeholder="All design statuses" ng-model="filters.designStatus"
-                 ng-model-options="{ updateOn: 'change blur' }" ng-change="applyFilters()" ng-disabled="isExactLookup()">
-          <datalist id="quote-design-list"><option ng-repeat="option in designStatusOptions track by option" value="{{option}}"></option></datalist>
         </div>
         <div class="col-6 col-lg-3">
           <label for="quote-category" class="form-label">Category</label>

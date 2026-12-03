@@ -906,8 +906,6 @@ angular.module('quoteManagement')
           externalId: getField(data, ['externalId']),
           category: getField(data, ['category']),
           state: normalizeState(getField(data, ['state'])),
-          designStatus: getField(data, ['designStatus']),
-          designSubStatus: getField(data, ['designSubStatus']),
           createdAt: getField(data, ['createdAt']),
           updatedAt: getField(data, ['updatedAt']),
           completedAt: getField(data, ['completedAt']),

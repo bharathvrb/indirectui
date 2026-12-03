@@ -7,11 +7,10 @@ angular.module('quoteManagement')
       var searchTimer;
       var lastQuery;
       var filterChips = [];
-      var filterKeys = ['state', 'designStatus', 'category', 'channelType'];
+      var filterKeys = ['state', 'category', 'channelType'];
       var searchTypes = ['quoteRequestId', 'externalId', 'proposalId', 'text'];
       $scope.categoryOptions = [];
       $scope.channelTypeOptions = [];
-      $scope.designStatusOptions = [];
       $scope.stateOptions = ['RECEIVED', 'IN_PROGRESS', 'PENDING_APPROVAL', 'COMPLETED', 'FAILED', 'FAILURE'];
       $scope.displayValue = view.displayValue;
       // The filter fields start hidden; a date error opens them so it is never missed.
@@ -484,7 +483,7 @@ angular.module('quoteManagement')
       $scope.clearFilters = function() {
         $scope.searchTerm = '';
         $scope.submitted = false;
-        $scope.filters = { state: '', designStatus: '', category: '', channelType: '', fromDate: null, toDate: null };
+        $scope.filters = { state: '', category: '', channelType: '', fromDate: null, toDate: null };
         $scope.statusFocus = '';
         $scope.currentPage = 0;
         commit(!!($scope.validationError || $scope.searchError));
@@ -512,7 +511,7 @@ angular.module('quoteManagement')
       };
       $scope.activeFilterChips = function() {
         var chips = [];
-        var labels = { state: 'State', designStatus: 'Design', category: 'Category', channelType: 'Channel' };
+        var labels = { state: 'State', category: 'Category', channelType: 'Channel' };
         if (view.text($scope.searchTerm)) chips.push({
           key: 'search', label: ($scope.isExactLookup() ? capitalize($scope.lookupLabel()) + ': ' : 'Search: ') + view.text($scope.searchTerm)
         });
@@ -568,7 +567,7 @@ angular.module('quoteManagement')
       // The default list (opened with no search or filter in the address) starts with the configured category. It is an
       // ordinary Category filter: it shows in the menu and as a chip, and a person can change or clear it.
       var defaultCategory = window.APP_CONFIG && typeof window.APP_CONFIG.defaultCategory === 'string' ? window.APP_CONFIG.defaultCategory.trim() : '';
-      var untouched = ['search', 'searchBy', 'state', 'designStatus', 'category', 'channelType', 'fromDate', 'toDate'].every(function(key) {
+      var untouched = ['search', 'searchBy', 'state', 'category', 'channelType', 'fromDate', 'toDate'].every(function(key) {
         return view.text($location.search()[key]) === '';
       });
       if (defaultCategory && $scope.listEnabled && !$scope.requireTerm && !$scope.lookupOnly && untouched) {
