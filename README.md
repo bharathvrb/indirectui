@@ -4,21 +4,17 @@ A web workspace for **Orion Middleware (OMW) indirect quote requests**. Sales Su
 
 > **In one sentence:** search or browse quotes, open one, see its processing journey and any error beside the step that caused it, review the customer, sites, products and contracts, and mark a manually resolved quote as completed.
 
-![Home: the newest quotes and a status ring](docs/images/01-home.png)
-
 ---
 
 ## Contents
 
 1. [What it does](#what-it-does)
 2. [How it fits together](#how-it-fits-together)
-3. [A tour of the screens](#a-tour-of-the-screens)
-4. [Features and the backend calls behind them](#features-and-the-backend-calls-behind-them)
-5. [Flows](#flows)
-6. [How a quote's status is shown](#how-a-quotes-status-is-shown)
-7. [Security and safety](#security-and-safety)
-8. [Quality](#quality)
-9. [Run it](#run-it) · [Configuration](#configuration) · [Repository layout](#repository-layout)
+3. [Features, backend calls and flows](#features-backend-calls-and-flows)
+4. [How a quote's status is shown](#how-a-quotes-status-is-shown)
+5. [Security and safety](#security-and-safety)
+6. [Quality](#quality)
+7. [Run it](#run-it) · [Configuration](#configuration) · [Repository layout](#repository-layout)
 
 ---
 
@@ -56,84 +52,27 @@ flowchart LR
 
 ---
 
-## A tour of the screens
+## Features, backend calls and flows
 
-### Home: the newest quotes and a status ring
+Browser calls go to the Node server at `/api/quotedata/v1/...`; the server checks the session, adds a `trackingId` header and forwards the call to QuoteData at `{QUOTEDATA_BASE_URL}/...` with its own bearer token. **QuoteData is the only backend; the UI reads quotes with `GET` and changes data in two places only (Mark completed and Retry).**
 
-Home opens with the latest quotes (25 by default). The ring counts them by status; **click a slice or a row to see only those quotes**. Click the centre, press **Escape**, click empty space or **Refresh** to see them all again. The picks happen in the browser, so they are instant.
-
-![Home with the Failed status picked](docs/images/03-home-failed.png)
-
-**Quotes to load** opens a rotary dial: turn it (or use the arrow keys) to choose how many quotes to fetch, up to the configured maximum.
-
-![The Quotes to load dial](docs/images/02-home-dial.png)
-
-**Filters** stay minimised until needed: State, Category, Channel and a created-date range.
-
-![Filters open](docs/images/04-home-filters.png)
-
-### Search: open one quote by an identifier
-
-Choose what to look up by (quote request ID, external ID or proposal ID), type the value and press **Search**; **Clear** empties the box. One identifier makes exactly one backend call, so "not found" always means that identifier does not exist.
-
-![Search](docs/images/05-search.png)
-
-### Quote detail: header, processing journey and failure
-
-The header shows the quote's state, IDs, who created it and when. The **processing journey** card shows progress as a ring and one count per step status (click a count to see only those steps). When the quote failed, the failed step appears once in a red panel; **View details** opens it.
-
-![Quote header and journey](docs/images/06-detail-header-journey.png)
-
-### One Processing tab: steps and errors together
-
-Each step is a row. The failed step opens by default with the errors the backend linked to it. Errors that belong to no step are listed under **Other errors**, so nothing is hidden.
-
-![Processing tab with the failed step open](docs/images/07-processing-failed-step.png)
-
-### Customer, Sites, Products and more
-
-| | |
-| --- | --- |
-| ![Customer](docs/images/08-customer.png) **Customer:** profile, key facts, address and contacts. **Export CSV** downloads the customer details. | ![Sites](docs/images/09-sites.png) **Sites:** one card per site with its address, details and product items. |
-| ![Products](docs/images/10-products.png) **Products:** each product item with its options; **View related errors** jumps to the step errors for that item. | ![Events](docs/images/11-events.png) **Events:** the timeline of events sent to ONP and the responses. |
-| ![Payload](docs/images/12-payload.png) **Payload:** the original quote payload, formatted. **Promotions** and **Contracts** (SOA and MSA IDs, copy buttons, optional download) complete the set. | ![Mark completed](docs/images/13-mark-completed.png) **Mark completed:** lists every step and what it becomes; nothing is sent until you confirm. |
-
-### Sales Support Tickets
-
-Enter a ticket number to list every quote linked to it, with the same status counts and table as the rest of the app.
-
-![Sales Support Tickets](docs/images/14-support-tickets.png)
-
-### Dark theme and the tour
-
-The theme (light, dark or system) is chosen from the top bar. **Watch tour** in the left menu plays a two-and-a-half-minute walkthrough of all of the above.
-
-![Home in the dark theme](docs/images/15-home-dark.png)
-
----
-
-## Features and the backend calls behind them
-
-Browser calls go to the server at `/api/quotedata/v1/...`; the server forwards them to QuoteData at `{QUOTEDATA_BASE_URL}/...` with its own bearer token. Nothing else is forwarded.
-
-| Feature | Screen | Backend call (via the server) |
+| # | Feature | Backend call (QuoteData, via the server) |
 | --- | --- | --- |
-| Newest quotes, status ring, filters, size dial | Home | `GET /quote?page=0&size=<count>&sort=createdAt,desc[&category=…]` (one call; the ring, filters and 25-per-page paging then work in the browser) |
-| Look up by quote request ID / external ID / proposal ID | Search | `GET /quote?quoteRequestId=…` or `?externalId=…` or `?proposalId=…` (exactly one) |
-| Quotes linked to a support ticket | Sales Support Tickets | `GET /quote?ticketNumber=…&sort=createdAt,desc` |
-| Open a quote (header, journey, every tab) | Quote detail | `GET /quote?quoteRequestId=…` returns customer, contacts, sites, items, `stepExecutions`, `errorDetails`, events and payload in one answer |
-| Processing journey, step filter, errors beside their step | Quote detail | No extra call: built from `stepExecutions` and `errorDetails` (errors match steps by `stepExecutionId`) |
-| Customer CSV export | Customer tab | No call: built in the browser from the loaded quote |
-| Mark completed | Quote detail | `PATCH /quote/{quoteRequestId}` with `state: SUCCESS` and each step set to `COMPLETED`, plus an optional comment |
-| Retry (switched off until the backend API exists) | Quote detail | `POST /quote/{quoteRequestId}/retry` (assumed contract; only when enabled on server and browser) |
-| Contract download (optional) | Contracts tab | `GET <contractDownloadUrl>?documentType=…&dmaasId=…` when configured |
-| Sign in | Login | SSO: `GET /auth/sso/login` (server-side Entra ID flow). Username and password: `POST /auth/local/login`. Both give an HttpOnly session cookie |
+| 1 | [Sign in](#1-sign-in) | `GET /auth/sso/login` or `POST /auth/local/login` (the server's own routes; no QuoteData call) |
+| 2 | [Home: newest quotes, status ring, filters](#2-home-newest-quotes-status-ring-and-filters) | `GET /quote?page=0&size=N&sort=createdAt,desc[&category=…]` |
+| 3 | [Search by identifier](#3-search-by-identifier) | `GET /quote?quoteRequestId=…` or `?externalId=…` or `?proposalId=…` |
+| 4 | [Sales Support Tickets](#4-sales-support-tickets) | `GET /quote?ticketNumber=…&sort=createdAt,desc` |
+| 5 | [Open a quote](#5-open-a-quote-quote-detail) | `GET /quote?quoteRequestId=…` |
+| 6 | [Processing journey and errors](#6-processing-journey-and-errors) | none extra: built from `stepExecutions` and `errorDetails` of call 5 |
+| 7 | [Customer, Sites, Products, Promotions, Events, Payload](#7-customer-sites-products-promotions-events-and-payload) | none extra: the same answer as call 5 |
+| 8 | [Contracts](#8-contracts) | optional `GET <contractDownloadUrl>?documentType=…&dmaasId=…` |
+| 9 | [Mark completed](#9-mark-completed) | `PATCH /quote/{quoteRequestId}` |
+| 10 | [Retry](#10-retry-switched-off-until-the-backend-api-exists) | `POST /quote/{quoteRequestId}/retry` (assumed contract) |
+| 11 | [Service token handling](#11-service-token-handling-behind-every-call) | token endpoint `client_credentials` |
 
----
+### 1. Sign in
 
-## Flows
-
-### Sign in
+Two ways in, both ending in an HttpOnly, SameSite=Strict session cookie. A link to a quote opened without a session goes to sign-in and returns to the same quote afterwards. No token is ever sent from the browser to QuoteData.
 
 ```mermaid
 sequenceDiagram
@@ -143,36 +82,65 @@ sequenceDiagram
     participant Entra as Microsoft Entra ID
     User->>Browser: Open a quote link
     Browser->>Server: GET /quotes/{id}
-    Server-->>Browser: No session: go to sign-in (remember the link)
+    Server-->>Browser: No session, go to sign-in (link remembered)
     alt Company SSO
         Browser->>Server: GET /auth/sso/login
         Server-->>Browser: Redirect to Entra ID
         User->>Entra: Sign in
         Entra-->>Server: Authorization code
         Server->>Entra: Exchange code (client secret stays on the server)
-        Server-->>Browser: HttpOnly session cookie
+        Server-->>Browser: Session cookie
     else Username and password
         Browser->>Server: POST /auth/local/login
-        Server-->>Browser: HttpOnly session cookie (1 hour)
+        Server-->>Browser: Session cookie (1 hour)
     end
-    Browser->>Server: Back to the remembered quote link
+    Browser->>Server: Back to the remembered link
 ```
 
-### Home: one request, then everything is instant
+*Errors:* five failed password attempts per client address in five minutes are blocked for a while; an expired session shows "Your session has expired. Sign in again."
+
+### 2. Home: newest quotes, status ring and filters
+
+Home makes **one** request for the chosen number of quotes (default 25, set with the **Quotes to load** dial, at most the configured maximum). The status ring, the filters and the 25-per-page paging then work on those quotes in the browser, so they are instant and cost no further calls.
 
 ```mermaid
 flowchart TD
-    A[Open Home] --> B["One request: GET /quote?page=0&size=N&sort=createdAt,desc"]
+    A[Open Home] --> B["GET /quote?page=0&size=N&sort=createdAt,desc<br/>(+ category when a default is configured)"]
     B --> C[N quotes held in the browser]
-    C --> D[Status ring counts them by group]
-    C --> E[Filters narrow them locally]
-    C --> F[Table shows 25 per page locally]
-    D -->|"click a slice or row"| E
-    E -->|"Escape, click empty space, centre of the ring"| C
-    G[Refresh or a new Quotes to load count] --> B
+    C --> D["Status ring: counts by group<br/>Received, In progress, Failed, Completed, Other"]
+    C --> E["Filters: State, Category, Channel, created dates"]
+    C --> F["Table: 25 per page"]
+    D -->|click a slice or row| G[Only that status is listed]
+    G -->|"Escape, click empty space, ring centre"| C
+    H[Refresh, or a new Quotes to load count] --> B
+    F -->|click a quote| I[Quote detail]
 ```
 
-### Open a quote and find the failure
+*Backend answer used:* a page of quotes (`quoteRequestId`, `externalId`, `category`, `state`, `customerName`, `channelType`, `createdAt`, `updatedAt`, support ticket number). *Errors:* 401 asks to sign in again; an unreachable server or a malformed answer shows a message with a Retry and the tracking ID.
+
+### 3. Search by identifier
+
+Search asks what to look up by, then for the value. Each type makes exactly one call, so "not found" always means that identifier does not exist; there is no guessing and no fallback. The result table has one row; click it to open the quote.
+
+```mermaid
+flowchart TD
+    A[Search page] --> B{Look up by}
+    B -->|Quote request ID| C["GET /quote?quoteRequestId=…"]
+    B -->|External ID| D["GET /quote?externalId=…"]
+    B -->|Proposal ID| E["GET /quote?proposalId=…"]
+    B -->|Support ticket| T[Sales Support Tickets page]
+    C --> R{Answer}
+    D --> R
+    E --> R
+    R -->|200| L[Result row] --> Q[Quote detail]
+    R -->|404| N["Quote not found for this identifier"]
+    R -->|"401, 403, network"| M["Specific message + tracking ID"]
+    X[Clear] --> A
+```
+
+### 4. Sales Support Tickets
+
+Lists every quote linked to a ticket number, newest first, with the same status counts and table as Home.
 
 ```mermaid
 sequenceDiagram
@@ -180,19 +148,85 @@ sequenceDiagram
     participant UI as Browser
     participant API as Node server
     participant QD as QuoteData
-    User->>UI: Click a quote (or search for it)
-    UI->>API: GET /api/quotedata/v1/quote?quoteRequestId=…
-    API->>API: Check session, add trackingId
-    API->>QD: GET /quote?quoteRequestId=… (service bearer token)
-    QD-->>API: Quote with steps, errors, events
-    API-->>UI: Same JSON (provider details never leak)
-    UI->>UI: Build journey from stepExecutions<br/>Attach errors to steps by stepExecutionId
-    UI-->>User: Header, journey ring, failed step panel
-    User->>UI: View details
-    UI-->>User: Processing tab: failed step open with its errors
+    User->>UI: Enter ticket number, Search
+    UI->>API: GET /api/quotedata/v1/quote?ticketNumber=…&sort=createdAt,desc
+    API->>QD: GET /quote?ticketNumber=… (service token)
+    QD-->>API: Quotes linked to the ticket
+    API-->>UI: Same JSON
+    UI-->>User: Counts by status and a table of quotes
+    User->>UI: Click a quote
+    UI-->>User: Quote detail (feature 5)
 ```
 
-### Mark completed
+### 5. Open a quote (quote detail)
+
+One call returns everything about the quote. Every tab, the journey and the errors are built from that single answer, so moving between tabs makes no further requests. **Reload** repeats the call.
+
+```mermaid
+sequenceDiagram
+    actor User
+    participant UI as Browser
+    participant API as Node server
+    participant QD as QuoteData
+    User->>UI: Click a quote or open its link
+    UI->>API: GET /api/quotedata/v1/quote?quoteRequestId=…
+    API->>API: Check session, add trackingId
+    API->>QD: GET /quote?quoteRequestId=… (service token)
+    QD-->>API: Customer, contacts, sites, items, stepExecutions, errorDetails, events, payload
+    API-->>UI: Same JSON (provider error bodies never pass through)
+    UI-->>User: Header, journey ring, failure panel and eight tabs
+```
+
+*Errors:* 403 shows **Access denied**, 404 **Quote not found**, 410 **Quote archived**, anything else "Unable to load quote details" with the tracking ID.
+
+### 6. Processing journey and errors
+
+No extra call: the journey is built from `stepExecutions` and each error is attached to its step by `errorDetails[].stepExecutionId = stepExecutions[].id`.
+
+```mermaid
+flowchart TD
+    A["stepExecutions[]"] --> J["Journey card:<br/>ring = finished ÷ applicable steps<br/>counts: success, failed, active, pending, skipped, not required"]
+    B["errorDetails[]"] --> M{"Has stepExecutionId<br/>of a known step?"}
+    A --> M
+    M -->|Yes| S["Shown inside that step's row"]
+    M -->|No| O["Row 'Other errors'<br/>(nothing is hidden)"]
+    J -->|"quote failed"| F["Red failure panel:<br/>failed step, code, message"]
+    F -->|View details| P["Processing tab, failed step open"]
+    J -->|click a count| P2["Processing tab, only those steps"]
+    P2 -->|"Show all, 2nd click, Escape, click empty space, Reload"| P
+```
+
+Failed steps are listed first, then pending, then finished. **Not required** steps are shown but left out of the percentage. A failed step with no error rows says "QuoteData sent no error details for this step."
+
+### 7. Customer, Sites, Products, Promotions, Events and Payload
+
+All read the answer already loaded in feature 5; there is no extra backend call.
+
+| Tab | Shows | Source fields |
+| --- | --- | --- |
+| Customer | Profile, key facts, address, contacts; **Export CSV** (built in the browser) | `customerName`, `tradingName`, `customerType`, `industry`, `cust*` address fields, `contacts` |
+| Sites | One card per site with its details and product items | `sites` |
+| Products | Each product item with its options; **View related errors** opens the Processing tab for that item | `items` |
+| Promotions | Promotions applied to the quote, with the product items they relate to | promotion data inside `items` and `sites` |
+| Events | Timeline of events sent to ONP and the responses | `events` |
+| Payload | The original quote payload, formatted | `quotePayload` |
+
+### 8. Contracts
+
+Shows the SOA and MSA identifiers with copy buttons. When `contractDownloadUrl` is configured, a download button appears.
+
+```mermaid
+flowchart LR
+    A["dmaasIdSoa, dmaasIdMsa<br/>from the loaded quote"] --> B[Contracts tab: IDs with copy buttons]
+    B --> C{contractDownloadUrl configured?}
+    C -->|No| D[Copy only]
+    C -->|Yes| E["GET contractDownloadUrl?documentType=…&dmaasId=…"]
+    E --> F[File downloads in the browser]
+```
+
+### 9. Mark completed
+
+For a failed quote that was fixed by hand. The dialog lists every step and what it becomes; **nothing is sent until the user confirms**. Steps that are Not required stay as they are. The server validates the body strictly before forwarding it.
 
 ```mermaid
 sequenceDiagram
@@ -201,31 +235,37 @@ sequenceDiagram
     participant API as Node server
     participant QD as QuoteData
     User->>UI: Mark completed
-    UI-->>User: Dialog: every step and what it becomes + optional comment
+    UI-->>User: Dialog: every step and its new status, optional comment
     User->>UI: Confirm
-    UI->>API: PATCH /api/quotedata/v1/quote/{id}<br/>{ state: SUCCESS, stepExecutions: [{id, stepName, stepStatus: COMPLETED}], comment? }
-    API->>API: Validate the body strictly (id matches, SUCCESS only, steps COMPLETED only)
-    API->>QD: PATCH /quote/{id}
-    QD-->>API: 200 / 202
+    UI->>API: PATCH /api/quotedata/v1/quote/{id}
+    Note over UI,API: { quoteRequestId, state: SUCCESS,<br/>stepExecutions: [{ id, stepName, stepStatus: COMPLETED }],<br/>comment (only if typed) }
+    API->>API: Check id matches, state is SUCCESS, steps COMPLETED only, same origin
+    API->>QD: PATCH /quote/{id} (service token, never replayed)
+    QD-->>API: 200 or 202
     API-->>UI: OK
     UI->>API: GET quote again
-    UI-->>User: Quote shown as saved by QuoteData
+    UI-->>User: Quote as saved by QuoteData
 ```
 
-Steps that are **Not required** stay as they are. A step without a usable `id` blocks the button and the dialog explains why.
+*Errors:* 403 "not allowed", 404 "not found, reload", 409 "changed while you worked, reload" (the page reloads itself); every message shows the tracking ID. A step without a usable `id` disables the button and the dialog explains why.
 
-### Retry (ready, waiting for the backend)
+### 10. Retry (switched off until the backend API exists)
+
+One Retry button for the whole failed quote. It is visible but disabled ("Coming soon") until both the server (`QUOTEDATA_RETRY_ENABLED=true`) and the browser (`features.retryEnabled`) switch it on.
 
 ```mermaid
 flowchart LR
     A[Quote failed] --> B{Retry enabled on server and browser?}
-    B -->|No| C["Retry button visible but disabled: Coming soon"]
+    B -->|No| C["Button disabled: Coming soon"]
     B -->|Yes| D[Dialog lists the failed steps]
-    D -->|Confirm| E["POST /quote/{id}/retry"]
-    E --> F[Quote reloads, button shows Retry requested]
+    D -->|Confirm| E["POST /quote/{id}/retry (no body)"]
+    E -->|2xx| F["Quote reloads, button shows Retry requested"]
+    E -->|"403, 404, 409, 501"| G[Specific message + tracking ID]
 ```
 
-### Service token handling
+The endpoint is an **assumed contract**; confirm it with the QuoteData owner before switching it on.
+
+### 11. Service token handling (behind every call)
 
 ```mermaid
 sequenceDiagram
@@ -236,10 +276,13 @@ sequenceDiagram
     Tok-->>Server: access token
     Note over Server: Cached until 10 seconds before expiry.<br/>Concurrent requests share one token request.
     Server->>QD: GET with bearer token
-    QD-->>Server: 401?
-    Server->>Tok: Refresh token, retry the GET once
+    QD-->>Server: 401
+    Server->>Tok: Fetch a new token
+    Server->>QD: Retry the GET once
     Note over Server: PATCH and POST are never replayed.
 ```
+
+Server error codes the UI turns into messages: `401 SIGN_IN_REQUIRED`, `503 SERVICE_AUTH_NOT_CONFIGURED`, `502 SERVICE_TOKEN_FAILED`, `502 UPSTREAM_UNAUTHORIZED`, `403 UPSTREAM_FORBIDDEN`, `404 QUOTE_NOT_FOUND`, `409 QUOTE_CONFLICT`, `501 RETRY_NOT_AVAILABLE`, `502 UPSTREAM_FAILED`.
 
 ---
 
