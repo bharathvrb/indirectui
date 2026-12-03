@@ -207,7 +207,7 @@ All read the answer already loaded in feature 5; there is no extra backend call.
 | Customer | Profile, key facts, address, contacts; **Export CSV** (built in the browser) | `customerName`, `tradingName`, `customerType`, `industry`, `cust*` address fields, `contacts` |
 | Sites | One card per site with its details and product items | `sites` |
 | Products | Each product item with its options; **View related errors** opens the Processing tab for that item | `items` |
-| Promotions | Promotions applied to the quote, with the product items they relate to | promotion data inside `items` and `sites` |
+| Promotions | Promotions applied to the quote, with the product items they relate to | the `promotion` data of each item in `items` |
 | Events | Timeline of events sent to ONP and the responses | `events` |
 | Payload | The original quote payload, formatted | `quotePayload` |
 
