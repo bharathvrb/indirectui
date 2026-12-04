@@ -120,21 +120,23 @@ const overlay = () => {
 
   // 5. Journey and errors
   await scrollTo(300); await cap('The processing journey shows every step and where it stopped', '5'); await sleep(3000);
+  await cap('View all steps opens a pop-up with every step as a tile', '5');
+  await click(page.locator('#journey-steps-toggle')); await page.waitForSelector('#steps-pop'); await sleep(3600);
+  await click(page.locator('#steps-pop-close')); await sleep(900);
   await cap('View details opens the failed step and its errors in the Processing tab', '5');
   await click(page.locator('#spotlight-errors')); await page.waitForSelector('#detail-panel-processing .qm-steprow.is-failure.is-open'); await sleep(4200);
 
   // 6. Mark completed: review before anything is sent (nothing is confirmed in the tour)
   await scrollTo(0); await sleep(500);
-  await cap('Mark completed lists every step and what it will become', '6');
+  await cap('Mark completed changes only the quote state, which counts as Success', '6');
   await click(page.locator('#mark-completed')); await page.waitForSelector('#complete-dialog'); await sleep(2600);
-  await page.evaluate(() => { const l = document.querySelector('#complete-dialog .qm-complete-steps'); if (l) l.scrollTo({ top: l.scrollHeight, behavior: 'smooth' }); }); await sleep(1800);
   await cap('Add a comment, then confirm. Nothing is sent until you do', '6');
   await click(page.locator('#complete-comment')); await page.keyboard.type('Fixed the proposal manually in Amdocs', { delay: 70 }); await sleep(1800);
   await click(page.locator('#complete-dialog button:has-text("Cancel")')); await sleep(900);
 
   // 7. Tabs
-  await cap('Customer, sites, products, promotions, processing, events, payload and contracts are one click away', '7');
-  const tabs = ['customer', 'sites', 'products', 'promotions', 'processing', 'events', 'payload', 'contract'];
+  await cap('Customer, sites, products, promotions, processing, payload and contracts are one click away', '7');
+  const tabs = ['customer', 'sites', 'products', 'promotions', 'processing', 'payload', 'contract'];
   // Bring the tab bar to the top of the window first, so each tab's content is what the viewer sees.
   const toTabs = async () => { await page.evaluate(() => { const bar = document.querySelector('.qm-tabset'); window.scrollTo({ top: Math.max(0, bar.getBoundingClientRect().top + window.scrollY - 76), behavior: 'smooth' }); }); await sleep(1000); };
   await toTabs();

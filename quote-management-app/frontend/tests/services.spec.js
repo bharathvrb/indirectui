@@ -57,37 +57,17 @@ describe('QuoteService HTTP contract', function() {
     expect(rejections).toEqual([400, 400, 400, 400]);
   });
 
-  it('completes a quote with one PATCH that sets the quote to SUCCESS and each step, by primary id, to COMPLETED', function() {
-    backend.expectPATCH('/api/quotedata/v1/quote/Q%2F1', {
-      quoteRequestId: 'Q/1', state: 'SUCCESS',
-      stepExecutions: [
-        { id: 3834, stepName: 'CREATE_AMENDMENT_PROPOSAL', stepStatus: 'COMPLETED' },
-        { id: 3835, stepName: 'ADD_SITE', stepStatus: 'COMPLETED' }
-      ]
-    }, tracked).respond(200, {});
-    service.completeQuote('Q/1', [
-      { id: 3834, stepName: 'CREATE_AMENDMENT_PROPOSAL', stepStatus: 'FAILURE', label: 'ignored' },
-      { id: 3835, stepName: 'ADD_SITE', stepStatus: 'PENDING' }
-    ]);
+  it('completes a quote with one PATCH that changes only the state to MANUAL_COMPLETE, with no steps', function() {
+    backend.expectPATCH('/api/quotedata/v1/quote/Q%2F1', { quoteRequestId: 'Q/1', state: 'MANUAL_COMPLETE' }, tracked).respond(200, {});
+    service.completeQuote('Q/1');
     backend.flush();
   });
 
   it('adds a trimmed comment to the completion only when one was typed', function() {
-    backend.expectPATCH('/api/quotedata/v1/quote/Q-1', {
-      quoteRequestId: 'Q-1', state: 'SUCCESS',
-      stepExecutions: [{ id: 1, stepName: 'ADD_SITE', stepStatus: 'COMPLETED' }], comment: 'Fixed in Amdocs'
-    }, tracked).respond(200, {});
-    service.completeQuote('Q-1', [{ id: 1, stepName: 'ADD_SITE' }], '  Fixed in Amdocs  ');
-    backend.expectPATCH('/api/quotedata/v1/quote/Q-2', {
-      quoteRequestId: 'Q-2', state: 'SUCCESS', stepExecutions: [{ id: 1, stepName: 'ADD_SITE', stepStatus: 'COMPLETED' }]
-    }, tracked).respond(200, {});
-    service.completeQuote('Q-2', [{ id: 1, stepName: 'ADD_SITE' }], '   ');
-    backend.flush();
-  });
-
-  it('completes a quote with no steps as an empty list', function() {
-    backend.expectPATCH('/api/quotedata/v1/quote/Q-1', { quoteRequestId: 'Q-1', state: 'SUCCESS', stepExecutions: [] }, tracked).respond(200, '');
-    service.completeQuote('Q-1');
+    backend.expectPATCH('/api/quotedata/v1/quote/Q-1', { quoteRequestId: 'Q-1', state: 'MANUAL_COMPLETE', comment: 'Fixed in Amdocs' }, tracked).respond(200, {});
+    service.completeQuote('Q-1', '  Fixed in Amdocs  ');
+    backend.expectPATCH('/api/quotedata/v1/quote/Q-2', { quoteRequestId: 'Q-2', state: 'MANUAL_COMPLETE' }, tracked).respond(200, {});
+    service.completeQuote('Q-2', '   ');
     backend.flush();
   });
 

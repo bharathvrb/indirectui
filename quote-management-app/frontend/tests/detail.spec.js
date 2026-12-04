@@ -242,7 +242,7 @@ describe('Unified quote detail workspace', function() {
     config.features = originalFeatures;
   });
 
-  it('shows customer, sites, products, errors and events as cards and keeps every field reachable', function() {
+  it('shows customer, sites, products and errors as cards and keeps every field reachable', function() {
     load(); render();
     var panel = function(id) { scope.setTab(id); root.$digest(); return element[0].querySelector('#detail-panel-' + id); };
     var customer = panel('customer');
@@ -258,7 +258,7 @@ describe('Unified quote detail workspace', function() {
     expect(panel('products').querySelectorAll('.qm-product').length).toBe(
       scope.filteredSites().reduce(function(total, site) { return total + site.visibleItems.length; }, 0));
     expect(panel('processing').querySelectorAll('.qm-error').length).toBe(scope.filteredErrors().length);
-    expect(panel('events').querySelectorAll('.qm-timeline-item').length).toBe(scope.events.length);
+    expect(scope.tabs.map(function(t) { return t.id; })).not.toContain('events');
   });
 
   it('labels every customer field by its backend name and invents nothing', function() {
@@ -279,7 +279,11 @@ describe('Unified quote detail workspace', function() {
     expect(scope.customerFacts().length).toBe(before - 2);
     expect(element[0].querySelectorAll('#detail-panel-customer .qm-fact').length).toBe(before - 2);
     expect(element[0].querySelector('#detail-panel-customer .qm-fact-title, #detail-panel-customer .qm-stat-strip')).toBeNull();
+    scope.customer.sic4 = '5400'; scope.$root.$digest();
     expect(element[0].querySelector('#detail-panel-customer .qm-fact-value').textContent).not.toBe('—');
+    // IDs already shown in the System IDs card are not repeated in the tab.
+    expect(scope.customerFacts().map(function(field) { return field[0]; })).not.toContain('existingCustomerId');
+    expect(scope.customerFacts().map(function(field) { return field[0]; })).not.toContain('amdocsCustomerId');
     scope.customer.customerName = 'acme';
     expect(scope.customerInitial()).toBe('A');
     scope.customer.customerName = '';
@@ -415,16 +419,14 @@ describe('Unified quote detail workspace', function() {
     expect(scope.canExportCustomer()).toBe(false);
   });
 
-  it('sends a single completion request with every step and its primary id, then reloads the quote', function() {
+  it('sends a single completion request with only the state, then reloads the quote', function() {
     load();
     render();
     scope.openCompleteDialog();
     expect(scope.canSubmitComplete()).toBe(true);
     scope.submitComplete(); scope.submitComplete();
     expect(service.completeQuote.calls.count()).toBe(1);
-    var steps = service.completeQuote.calls.mostRecent().args[1];
-    expect(service.completeQuote.calls.mostRecent().args[0]).toBe('Q-SYNTHETIC');
-    expect(steps.map(function(step) { return step.id; }).sort()).toEqual([40, 41, 42]);
+    expect(service.completeQuote.calls.mostRecent().args).toEqual(['Q-SYNTHETIC', '']);
     scope.closeCompleteDialog();
     expect(scope.completeDialogOpen).toBe(true);
     completion.resolve({ data: {} }); root.$digest();
@@ -432,7 +434,7 @@ describe('Unified quote detail workspace', function() {
     load(angular.extend(fixture(), { state: 'COMPLETED' }), 1);
     expect(scope.completeDialogOpen).toBe(false);
     expect(scope.isFailed()).toBe(false);
-    expect(scope.quote.state).toBe('COMPLETED');
+    expect(scope.quote.state).toBe('MANUAL_COMPLETE');
     flushFocus();
     expect(document.activeElement.id).toBe('quote-detail-heading');
   });
@@ -445,13 +447,12 @@ describe('Unified quote detail workspace', function() {
     root.$digest(); flushFocus();
     var comment = document.getElementById('complete-comment');
     var confirm = document.getElementById('complete-confirm');
-    var list = document.querySelector('#complete-dialog .qm-complete-steps'); // the step list scrolls, so it is the first tab stop
     expect(document.activeElement).toBe(comment);
-    list.focus();
+    comment.focus();
     scope.completeDialogKeydown(key('Tab', true)); // first: wraps to the last button
     expect(document.activeElement).toBe(confirm);
-    scope.completeDialogKeydown(key('Tab')); // last: wraps to the step list
-    expect(document.activeElement).toBe(list);
+    scope.completeDialogKeydown(key('Tab')); // last: wraps to the first
+    expect(document.activeElement).toBe(comment);
     scope.completeDialogKeydown(key('Escape')); root.$digest(); flushFocus();
     expect(scope.completeDialogOpen).toBe(false);
     expect(document.activeElement).toBe(trigger);

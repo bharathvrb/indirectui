@@ -11,7 +11,6 @@ const MAX_TOKEN_BYTES = 64 * 1024;
 const MAX_RESPONSE_BYTES = 20 * 1024 * 1024;
 const MAX_ERROR_BYTES = 16 * 1024;
 const MAX_BODY_BYTES = 65536;
-const MAX_COMPLETION_STEPS = 500;
 const MAX_COMPLETION_COMMENT = 1000;
 const QUERY_KEYS = new Set([
     'quoteRequestId', 'externalId', 'proposalId', 'ticketNumber', 'page', 'size', 'sort', 'search', 'state',
@@ -270,8 +269,10 @@ function routeFor(req, retryEnabled) {
     return { path: suffix + (query ? '?' + query : ''), kind, id };
 }
 
-// The one update the browser may ask for: the quote goes to SUCCESS and each listed step (by its primary id) to COMPLETED.
+// The one update the browser may ask for: the quote's state becomes MANUAL_COMPLETE (counted as Success). No step is touched.
 // Anything else is refused here, so this route cannot be used to rewrite other fields. Returns the JSON text to send.
+const MANUAL_COMPLETE_STATE = 'MANUAL_COMPLETE';
+
 function completionBody(value, quoteId) {
     const exact = (object, keys) => object && typeof object === 'object' && !Array.isArray(object) &&
         Object.keys(object).length === keys.length && keys.every(key => Object.prototype.hasOwnProperty.call(object, key));
@@ -281,23 +282,11 @@ function completionBody(value, quoteId) {
     if (hasComment && (!comment || comment.length > MAX_COMPLETION_COMMENT)) {
         throw new Error('Invalid completion comment');
     }
-    if (!exact(value, hasComment ? ['quoteRequestId', 'state', 'stepExecutions', 'comment'] : ['quoteRequestId', 'state', 'stepExecutions']) ||
-        value.quoteRequestId !== quoteId ||
-        value.state !== 'SUCCESS' || !Array.isArray(value.stepExecutions) || value.stepExecutions.length > MAX_COMPLETION_STEPS) {
+    if (!exact(value, hasComment ? ['quoteRequestId', 'state', 'comment'] : ['quoteRequestId', 'state']) ||
+        value.quoteRequestId !== quoteId || value.state !== MANUAL_COMPLETE_STATE) {
         throw new Error('Invalid completion');
     }
-    const ids = new Set();
-    const steps = value.stepExecutions.map(step => {
-        const idOk = typeof step.id === 'number' ? Number.isSafeInteger(step.id) && step.id > 0 :
-            typeof step.id === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(step.id);
-        if (!exact(step, ['id', 'stepName', 'stepStatus']) || !idOk || ids.has(String(step.id)) ||
-            typeof step.stepName !== 'string' || !step.stepName.trim() || step.stepName.length > 200 || step.stepStatus !== 'COMPLETED') {
-            throw new Error('Invalid completion step');
-        }
-        ids.add(String(step.id));
-        return { id: step.id, stepName: step.stepName, stepStatus: 'COMPLETED' };
-    });
-    return JSON.stringify(Object.assign({ quoteRequestId: quoteId, state: 'SUCCESS', stepExecutions: steps }, hasComment ? { comment } : {}));
+    return JSON.stringify(Object.assign({ quoteRequestId: quoteId, state: MANUAL_COMPLETE_STATE }, hasComment ? { comment } : {}));
 }
 
 function readCompletion(req, signal, timeoutMs, quoteId) {
@@ -347,7 +336,7 @@ function readCompletion(req, signal, timeoutMs, quoteId) {
                 finish(null, completionBody(JSON.parse(Buffer.concat(chunks).toString('utf8')), quoteId));
             } catch (error) {
                 finish(failure(400, 'INVALID_REQUEST',
-                    'Provide the quote id, state SUCCESS and each step to complete as { id, stepName, stepStatus: COMPLETED }.'));
+                    'Provide the quote id and the state MANUAL_COMPLETE (and an optional comment).'));
             }
         }
         req.on('data', onData);

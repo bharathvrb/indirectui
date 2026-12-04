@@ -16,11 +16,8 @@ const clientSecret = crypto.randomBytes(32).toString('base64') + '&=+%';
 const scope = 'synthetic.read synthetic.write';
 const quoteRoute = '/api/quotedata/v1/quote';
 const completionRoute = quoteRoute + '/synthetic-quote';
-// The one update the browser may ask for (synthetic ids): the quote goes to SUCCESS, each listed step to COMPLETED.
-const completion = (extra = {}) => ({
-    quoteRequestId: 'synthetic-quote', state: 'SUCCESS',
-    stepExecutions: [{ id: 3834, stepName: 'CREATE_AMENDMENT_PROPOSAL', stepStatus: 'COMPLETED' }], ...extra
-});
+// The one update the browser may ask for: only the quote's state, which becomes MANUAL_COMPLETE. No step is sent.
+const completion = (extra = {}) => ({ quoteRequestId: 'synthetic-quote', state: 'MANUAL_COMPLETE', ...extra });
 
 function json(res, status, body) {
     res.writeHead(status, { 'Content-Type': 'application/json' });
@@ -522,26 +519,17 @@ test('non-loopback clients cannot bypass the proxy using forwarding headers', as
     assert.equal(headers['cache-control'], 'no-store');
 });
 
-test('completion validates JSON, shape, step list, body size and encoding before service-token acquisition', async t => {
+test('completion validates JSON, shape, body size and encoding before service-token acquisition', async t => {
     const backend = await upstream(t);
     const app = await start(t, backend);
     const headers = { cookie: await login(app) };
-    const step = (extra = {}) => ({ id: 1, stepName: 'ADD_SITE', stepStatus: 'COMPLETED', ...extra });
-    const many = count => Array.from({ length: count }, (_, index) => step({ id: index + 1 }));
     for (const body of [
         null, [], {}, 'text', 7,
         completion({ quoteRequestId: 'another-quote' }), completion({ quoteRequestId: '' }), completion({ state: 'COMPLETED' }),
-        completion({ state: 'FAILED' }), completion({ state: 'success' }), completion({ stepExecutions: 'none' }),
-        completion({ stepExecutions: [step({ stepStatus: 'FAILURE' })] }), completion({ stepExecutions: [step({ stepStatus: 'SUCCESS' })] }),
-        completion({ stepExecutions: [step({ extra: true })] }), completion({ stepExecutions: [{ id: 1, stepName: 'ADD_SITE' }] }),
-        completion({ stepExecutions: [step({ id: 0 })] }), completion({ stepExecutions: [step({ id: -4 })] }),
-        completion({ stepExecutions: [step({ id: 1.5 })] }), completion({ stepExecutions: [step({ id: '' })] }),
-        completion({ stepExecutions: [step({ id: 'a/b' })] }), completion({ stepExecutions: [step({ id: null })] }),
-        completion({ stepExecutions: [step({ stepName: '' }), ] }), completion({ stepExecutions: [step({ stepName: '   ' })] }),
-        completion({ stepExecutions: [step({ stepName: 'x'.repeat(201) })] }), completion({ stepExecutions: [step({ stepName: 5 })] }),
-        completion({ stepExecutions: [step({ id: 1 }), step({ id: 1 })] }), completion({ stepExecutions: [null] }),
-        completion({ stepExecutions: many(501) }),
-        { ...completion(), url: 'https://untrusted.invalid' }, { quoteRequestId: 'synthetic-quote', state: 'SUCCESS' },
+        completion({ state: 'SUCCESS' }), completion({ state: 'FAILED' }), completion({ state: 'manual_complete' }),
+        // Steps are never accepted: only the state changes.
+        completion({ stepExecutions: [] }), completion({ stepExecutions: [{ id: 1, stepName: 'ADD_SITE', stepStatus: 'COMPLETED' }] }),
+        { ...completion(), url: 'https://untrusted.invalid' }, { quoteRequestId: 'synthetic-quote' },
         completion({ comment: '' }), completion({ comment: '   ' }), completion({ comment: 5 }), completion({ comment: null }),
         completion({ comment: ['text'] }), completion({ comment: 'x'.repeat(1001) })
     ]) {
@@ -561,13 +549,9 @@ test('completion validates JSON, shape, step list, body size and encoding before
         }), 413, 'REQUEST_TOO_LARGE');
     }
     assert.equal(backend.tokenCalls.length, 0);
-    for (const body of [completion({ stepExecutions: [] }), completion({ stepExecutions: many(500) }),
-        completion({ stepExecutions: [step({ id: 'STEP-7_a', stepName: '界'.repeat(200) })] })]) {
-        check(await request(app, completionRoute, { method: 'PATCH', headers, body, chunked: true }), 200);
-    }
+    check(await request(app, completionRoute, { method: 'PATCH', headers, body: completion(), chunked: true }), 200);
     // What goes upstream is rebuilt from the checked values, so nothing else can ride along.
-    const sent = JSON.parse(backend.backendCalls[0].raw);
-    assert.deepEqual(Object.keys(sent), ['quoteRequestId', 'state', 'stepExecutions']);
+    assert.deepEqual(JSON.parse(backend.backendCalls[0].raw), { quoteRequestId: 'synthetic-quote', state: 'MANUAL_COMPLETE' });
 });
 
 test('an optional completion comment is trimmed and forwarded as the only extra field', async t => {
@@ -578,10 +562,10 @@ test('an optional completion comment is trimmed and forwarded as the only extra 
     check(await request(app, completionRoute, { method: 'PATCH', headers, body: completion({ comment: '界'.repeat(1000) }) }), 200);
     assert.deepEqual(JSON.parse(backend.backendCalls[0].raw), completion({ comment: 'Synthetic fix applied' }));
     assert.equal(JSON.parse(backend.backendCalls[1].raw).comment.length, 1000);
-    assert.deepEqual(Object.keys(JSON.parse(backend.backendCalls[0].raw)), ['quoteRequestId', 'state', 'stepExecutions', 'comment']);
+    assert.deepEqual(Object.keys(JSON.parse(backend.backendCalls[0].raw)), ['quoteRequestId', 'state', 'comment']);
 });
 
-test('the completion goes upstream as one PATCH with the primary step ids and an empty or JSON answer is accepted', async t => {
+test('the completion goes upstream as one PATCH with only the state and an empty or JSON answer is accepted', async t => {
     for (const [handler, expectedText] of [
         [(req, res) => json(res, 200, { quoteRequestId: 'synthetic-quote', state: 'SUCCESS' }), '{"quoteRequestId":"synthetic-quote","state":"SUCCESS"}'],
         [(req, res) => { res.writeHead(200, { 'Content-Length': 0 }); res.end(); }, ''],
@@ -589,9 +573,7 @@ test('the completion goes upstream as one PATCH with the primary step ids and an
     ]) {
         const backend = await upstream(t, { backend: handler });
         const app = await start(t, backend);
-        const body = completion({ stepExecutions: [
-            { id: 3834, stepName: 'CREATE_AMENDMENT_PROPOSAL', stepStatus: 'COMPLETED' },
-            { id: 3835, stepName: 'ADD_SITE', stepStatus: 'COMPLETED' }] });
+        const body = completion();
         const result = await request(app, completionRoute, { method: 'PATCH', headers: { cookie: await login(app), trackingid: 'TRACE-PATCH' }, body });
         assert.equal(result.status, 200);
         assert.equal(result.text, expectedText);
@@ -602,7 +584,7 @@ test('the completion goes upstream as one PATCH with the primary step ids and an
         assert.equal(call.headers.trackingid, 'TRACE-PATCH');
         assert.equal(call.headers.authorization, 'Bearer ' + backend.issued[0]);
         assert.equal(call.headers.cookie, undefined);
-        assert.deepEqual(JSON.parse(call.raw).stepExecutions.map(step => step.id), [3834, 3835]);
+        assert.deepEqual(JSON.parse(call.raw), { quoteRequestId: 'synthetic-quote', state: 'MANUAL_COMPLETE' });
     }
 });
 
