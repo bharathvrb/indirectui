@@ -107,7 +107,7 @@ describe('Quote page follows the permissions (stories 26558, 26563)', function()
     it('cannot be talked into completing: the dialog and the submit are closed to a role without Complete', function() {
       start(['download']);
       scope.completeDialogOpen = true;
-      scope.completeContext = { plan: { steps: [], blocked: [], tooMany: false } };
+      scope.completeContext = { quoteRequestId: 'Q-1', ticketNumber: '' };
       expect(scope.canSubmitComplete()).toBe(false);
       scope.submitComplete();
       expect(service.completeQuote).not.toHaveBeenCalled();

@@ -31,7 +31,7 @@
       <thead>
         <tr>
           <th scope="col">Quote Request ID</th>
-          <th scope="col">External ID</th>
+          <th scope="col" ng-if="!$ctrl.hideExternalId">External ID</th>
           <th scope="col">Category</th>
           <th scope="col">State</th>
           <th scope="col">Customer Name</th>
@@ -43,12 +43,12 @@
       </thead>
       <tbody ng-if="$ctrl.loading" aria-hidden="true">
         <tr ng-repeat="n in [1,2,3,4,5,6] track by $index">
-          <td colspan="9" class="py-3"><div class="qm-skeleton-line" ng-style="{width: (100 - ($index % 3) * 18) + '%'}"></div></td>
+          <td colspan="{{$ctrl.hideExternalId ? 8 : 9}}" class="py-3"><div class="qm-skeleton-line" ng-style="{width: (100 - ($index % 3) * 18) + '%'}"></div></td>
         </tr>
       </tbody>
       <tbody ng-if="!$ctrl.loading && $ctrl.ready">
         <tr ng-if="!$ctrl.rows.length">
-          <td colspan="9" class="py-5">
+          <td colspan="{{$ctrl.hideExternalId ? 8 : 9}}" class="py-5">
             <div class="qm-empty-state">
               <i class="bi bi-inbox" aria-hidden="true"></i>
               <div class="fw-semibold mt-2">{{$ctrl.emptyMessage || 'No records found — Quotes'}}</div>
@@ -63,7 +63,7 @@
                ng-attr-aria-label="Open quote {{row.quoteRequestId}}" title="{{row.quoteRequestId}}"><code>{{row.quoteRequestId}}</code></a>
             <span ng-if="row.quoteRequestId == null || row.quoteRequestId === ''">—</span>
           </td>
-          <td><code class="qm-id-muted">{{$ctrl.value(row.externalId)}}</code></td>
+          <td ng-if="!$ctrl.hideExternalId"><code class="qm-id-muted">{{$ctrl.value(row.externalId)}}</code></td>
           <td>{{$ctrl.value(row.category)}}</td>
           <td><span class="badge" ng-class="$ctrl.stateClass(row.state)">{{$ctrl.stateLabel(row.state)}}</span></td>
           <td class="qm-customer-cell">{{$ctrl.value(row.customerName)}}</td>

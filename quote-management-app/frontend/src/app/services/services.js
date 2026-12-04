@@ -38,17 +38,10 @@ angular.module('quoteManagement')
         return $http.get(QUOTEDATA_BASE + '/quote', { params: params, headers: trackingHeaders() });
       },
 
-      // Mark completed: one PATCH sets the quote to SUCCESS and every listed step to COMPLETED.
-      // QuoteData updates the database by each step's primary id (the "id" of the step in the get-quotes answer).
+      // Mark completed: one PATCH changes only the quote's state to MANUAL_COMPLETE (counted as Success); no step is sent.
       // An optional comment travels in the same body as "comment" (an assumed field name, sent only when the user typed one).
-      completeQuote: function(quoteRequestId, steps, comment) {
-        var body = {
-          quoteRequestId: quoteRequestId,
-          state: 'SUCCESS',
-          stepExecutions: (steps || []).map(function(step) {
-            return { id: step.id, stepName: step.stepName, stepStatus: 'COMPLETED' };
-          })
-        };
+      completeQuote: function(quoteRequestId, comment) {
+        var body = { quoteRequestId: quoteRequestId, state: 'MANUAL_COMPLETE' };
         var text = typeof comment === 'string' ? comment.trim() : '';
         if (text) body.comment = text;
         return $http.patch(

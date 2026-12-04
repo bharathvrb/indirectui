@@ -25,8 +25,8 @@ A web workspace for **Orion Middleware (OMW) indirect quote requests**. Sales Su
 | See what is happening across quotes | **Home**: the newest quotes, a **status ring** (Received, In progress, Failed, Completed, Other) that doubles as a filter, and a **Quotes to load** dial |
 | Find one quote | **Search** by quote request ID, external ID or proposal ID; **Sales Support Tickets** lists every quote linked to a ticket |
 | Understand a failure | One **Processing** tab: every step in order, the failed step open, and its errors (code, message, HTTP status, retry attempt) right inside it |
-| Review the quote | Tabs for **Customer** (with contacts and address, CSV export), **Sites**, **Products**, **Promotions**, **Events**, **Payload** and **Contracts** |
-| Fix a stuck quote | **Mark completed**: review every step and what it becomes, add a comment, confirm. **Retry** is built and waits for the backend API |
+| Review the quote | Tabs for **Customer** (with contacts and address, CSV export), **Sites**, **Products**, **Promotions**, **Payload** and **Contracts** |
+| Fix a stuck quote | **Mark completed**: confirm, add a comment, and the quote's state becomes Manual complete (counted as Success); no step is touched. **Retry** is built and waits for the backend API |
 | Work safely | Sign in with company SSO or a username and password; no credential for the backend ever reaches the browser |
 | Work comfortably | Light, dark or system theme; works on phones; keyboard and screen-reader friendly; a built-in **Watch tour** video |
 
@@ -43,7 +43,7 @@ flowchart LR
     S -->|"client_credentials"| T[(Token endpoint)]
     S -->|"service bearer token"| Q[(QuoteData /quotedata/v1)]
     S -->|"authorization code flow"| E[(Microsoft Entra ID<br/>SSO)]
-    Q --- D[(OMW quote data:<br/>steps, errors, events)]
+    Q --- D[(OMW quote data:<br/>steps, errors)]
 ```
 
 * **Browser:** the screens you see. It only ever talks to its own server.
@@ -64,7 +64,7 @@ Browser calls go to the Node server at `/api/quotedata/v1/...`; the server check
 | 4 | [Sales Support Tickets](#4-sales-support-tickets) | `GET /quote?ticketNumber=…&sort=createdAt,desc` |
 | 5 | [Open a quote](#5-open-a-quote-quote-detail) | `GET /quote?quoteRequestId=…` |
 | 6 | [Processing journey and errors](#6-processing-journey-and-errors) | none extra: built from `stepExecutions` and `errorDetails` of call 5 |
-| 7 | [Customer, Sites, Products, Promotions, Events, Payload](#7-customer-sites-products-promotions-events-and-payload) | none extra: the same answer as call 5 |
+| 7 | [Customer, Sites, Products, Promotions, Payload](#7-customer-sites-products-promotions-and-payload) | none extra: the same answer as call 5 |
 | 8 | [Contracts](#8-contracts) | optional `GET <contractDownloadUrl>?documentType=…&dmaasId=…` |
 | 9 | [Mark completed](#9-mark-completed) | `PATCH /quote/{quoteRequestId}` |
 | 10 | [Retry](#10-retry-switched-off-until-the-backend-api-exists) | `POST /quote/{quoteRequestId}/retry` (assumed contract) |
@@ -172,9 +172,9 @@ sequenceDiagram
     UI->>API: GET /api/quotedata/v1/quote?quoteRequestId=…
     API->>API: Check session, add trackingId
     API->>QD: GET /quote?quoteRequestId=… (service token)
-    QD-->>API: Customer, contacts, sites, items, stepExecutions, errorDetails, events, payload
+    QD-->>API: Customer, contacts, sites, items, stepExecutions, errorDetails, payload
     API-->>UI: Same JSON (provider error bodies never pass through)
-    UI-->>User: Header, journey ring, failure panel and eight tabs
+    UI-->>User: Header, journey ring, failure panel and seven tabs
 ```
 
 *Errors:* 403 shows **Access denied**, 404 **Quote not found**, 410 **Quote archived**, anything else "Unable to load quote details" with the tracking ID.
@@ -192,13 +192,13 @@ flowchart TD
     M -->|No| O["Row 'Other errors'<br/>(nothing is hidden)"]
     J -->|"quote failed"| F["Red failure panel:<br/>failed step, code, message"]
     F -->|View details| P["Processing tab, failed step open"]
-    J -->|click a count| P2["Processing tab, only those steps"]
-    P2 -->|"Show all, 2nd click, Escape, click empty space, Reload"| P
+    J -->|click a count or View all| P2["Steps pop-up: every step as a tile,<br/>filterable by status"]
+    P2 -->|"click a tile"| P
 ```
 
-Failed steps are listed first, then pending, then finished. **Not required** steps are shown but left out of the percentage. A failed step with no error rows says "QuoteData sent no error details for this step."
+The **View all N steps** pop-up shows every step as a coloured tile under a progress strip; Escape, the close button or a click outside closes it, and a tile opens that step in the Processing tab. Failed steps are listed first, then pending, then finished. **Not required** steps are shown but left out of the percentage. A failed step with no error rows says "QuoteData sent no error details for this step."
 
-### 7. Customer, Sites, Products, Promotions, Events and Payload
+### 7. Customer, Sites, Products, Promotions and Payload
 
 All read the answer already loaded in feature 5; there is no extra backend call.
 
@@ -208,7 +208,6 @@ All read the answer already loaded in feature 5; there is no extra backend call.
 | Sites | One card per site with its details and product items | `sites` |
 | Products | Each product item with its options; **View related errors** opens the Processing tab for that item | `items` |
 | Promotions | Promotions applied to the quote, with the product items they relate to | the `promotion` data of each item in `items` |
-| Events | Timeline of events sent to ONP and the responses | `events` |
 | Payload | The original quote payload, formatted | `quotePayload` |
 
 ### 8. Contracts
@@ -226,7 +225,7 @@ flowchart LR
 
 ### 9. Mark completed
 
-For a failed quote that was fixed by hand. The dialog lists every step and what it becomes; **nothing is sent until the user confirms**. Steps that are Not required stay as they are. The server validates the body strictly before forwarding it.
+For a failed quote that was fixed by hand. **Only the quote's state changes; no step is sent or touched.** Nothing is sent until the user confirms. The server validates the body strictly before forwarding it.
 
 ```mermaid
 sequenceDiagram
@@ -235,19 +234,19 @@ sequenceDiagram
     participant API as Node server
     participant QD as QuoteData
     User->>UI: Mark completed
-    UI-->>User: Dialog: every step and its new status, optional comment
+    UI-->>User: Dialog: quote ID, ticket, optional comment
     User->>UI: Confirm
     UI->>API: PATCH /api/quotedata/v1/quote/{id}
-    Note over UI,API: { quoteRequestId, state: SUCCESS,<br/>stepExecutions: [{ id, stepName, stepStatus: COMPLETED }],<br/>comment (only if typed) }
-    API->>API: Check id matches, state is SUCCESS, steps COMPLETED only, same origin
+    Note over UI,API: { quoteRequestId, state: MANUAL_COMPLETE,<br/>comment (only if typed) }
+    API->>API: Check id matches, state is MANUAL_COMPLETE, no other keys, same origin
     API->>QD: PATCH /quote/{id} (service token, never replayed)
     QD-->>API: 200 or 202
     API-->>UI: OK
     UI->>API: GET quote again
-    UI-->>User: Quote as saved by QuoteData
+    UI-->>User: Quote as saved by QuoteData, shown as Manual complete (Success)
 ```
 
-*Errors:* 403 "not allowed", 404 "not found, reload", 409 "changed while you worked, reload" (the page reloads itself); every message shows the tracking ID. A step without a usable `id` disables the button and the dialog explains why.
+*Errors:* 403 "not allowed", 404 "not found, reload", 409 "changed while you worked, reload" (the page reloads itself); every message shows the tracking ID.
 
 ### 10. Retry (switched off until the backend API exists)
 
@@ -288,7 +287,7 @@ Server error codes the UI turns into messages: `401 SIGN_IN_REQUIRED`, `503 SERV
 
 ## How a quote's status is shown
 
-Quote states from the backend are grouped for the Home ring: a state containing SUCCESS counts as **Completed**, Failure counts as **Failed**, and **Other** is every state that is not Received, In progress, Failed or Completed, so the groups always add up to the total.
+Quote states from the backend are grouped for the Home ring: a state containing SUCCESS, or MANUAL_COMPLETE, counts as **Completed**, Failure counts as **Failed**, and **Other** is every state that is not Received, In progress, Failed or Completed, so the groups always add up to the total.
 
 Each processing step is one of these, using the backend's own status:
 
@@ -319,7 +318,7 @@ flowchart LR
 
 ## Quality
 
-* **359 UI tests** (Karma/Jasmine in a real browser) and **71 server tests** cover search, Home filtering, the journey, Mark completed, sign-in, the proxy and error handling.
+* **355 UI tests** (Karma/Jasmine in a real browser) and **71 server tests** cover search, Home filtering, the journey, Mark completed, sign-in, the proxy and error handling.
 * **Accessibility:** WCAG AA contrast in both themes, visible focus rings, full keyboard use, status never by colour alone, reduced-motion respected.
 * **Responsive:** phones to wide desktops; the menu collapses to icons or slides in.
 * **Built-in tour:** a recorded walkthrough, re-recordable with `tools/record-tour.cjs`.

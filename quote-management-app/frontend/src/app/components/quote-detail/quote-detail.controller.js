@@ -38,7 +38,6 @@ angular.module('quoteManagement')
       $scope.errorFilters = { source: '', code: '' };
       $scope.errorSourceOptions = [];
       $scope.errorCodeOptions = [];
-      $scope.events = [];
       $scope.payloadFormatted = '';
       $scope.payloadInvalid = false;
       $scope.payloadWarning = null;
@@ -64,11 +63,11 @@ angular.module('quoteManagement')
         { id: 'customer', label: 'Customer', icon: 'bi-building' }, { id: 'sites', label: 'Sites', icon: 'bi-geo-alt' },
         { id: 'products', label: 'Products', icon: 'bi-box-seam' }, { id: 'promotions', label: 'Promotions', icon: 'bi-tags' },
         { id: 'processing', label: 'Processing', icon: 'bi-diagram-3' },
-        { id: 'events', label: 'Events', icon: 'bi-broadcast' }, { id: 'payload', label: 'Payload', icon: 'bi-braces' },
+        { id: 'payload', label: 'Payload', icon: 'bi-braces' },
         { id: 'contract', label: 'Contracts', icon: 'bi-file-earmark-text' }
       ];
       $scope.journey = QuoteJourney.build([]);
-      $scope.ui = { compact: false, stepsOpen: false, stepFocus: '' };
+      $scope.ui = { stepsOpen: false, stepFocus: '' };
       $scope.copiedValue = '';
       // Quote retry: one Retry button for the whole quote, shown while the quote has failed.
       // It is enabled only when features.retryEnabled is true (the backend call is not ready yet).
@@ -780,18 +779,6 @@ angular.module('quoteManagement')
         $scope.errorCodeOptions = Object.keys(codes).sort();
       }
 
-      function hydrateEvents(data) {
-        $scope.events = asArray(getField(data, ['events'])).map(function(eventRow) {
-          return {
-            eventType: getField(eventRow, ['eventType']),
-            publishedToOnp: getField(eventRow, ['publishedToOnp']),
-            onpResponseCode: getField(eventRow, ['onpResponseCode']),
-            onpResponseMessage: getField(eventRow, ['onpResponseMessage']),
-            eventTime: getField(eventRow, ['eventTime', 'createdAt'])
-          };
-        });
-      }
-
       function hydratePayload(data) {
         var payloadText = getField(data, ['quotePayload']);
         $scope.payloadInvalid = false;
@@ -926,7 +913,6 @@ angular.module('quoteManagement')
         hydrateSitesProductsAndPromotions(data, payload);
         hydrateProcessing(data);
         hydrateErrors(data);
-        hydrateEvents(data);
         hydratePayload(data, payload);
         hydrateFailureSummary(data);
         hydrateIdRows(data);
@@ -982,7 +968,7 @@ angular.module('quoteManagement')
         var counts = {
           customer: $scope.customerContacts.length, sites: $scope.detailStats.siteCount,
           products: $scope.detailStats.productCount, promotions: $scope.promotions.length,
-          processing: $scope.processingSteps.length, events: $scope.events.length,
+          processing: $scope.processingSteps.length,
           contract: ($scope.contract.soa ? 1 : 0) + ($scope.contract.msa ? 1 : 0)
         };
         return counts[tab];
@@ -1005,6 +991,7 @@ angular.module('quoteManagement')
         if (value === 'IN_PROGRESS') return 'In Progress';
         if (value === 'PENDING_APPROVAL') return 'Pending Approval';
         if (value === 'COMPLETED') return 'Completed';
+        if (value === 'MANUAL_COMPLETE') return 'Manual complete';
         if (value === 'FAILED') return 'Failed';
         if (value === 'FAILURE') return 'Failure'; // QuoteData sends either word; each is shown as sent
         return value || '—';
@@ -1015,7 +1002,7 @@ angular.module('quoteManagement')
         if (value === 'RECEIVED') return 'bg-primary';
         if (value === 'IN_PROGRESS') return 'bg-warning text-dark';
         if (value === 'PENDING_APPROVAL') return 'bg-info text-dark';
-        if (value === 'COMPLETED') return 'bg-success';
+        if (value === 'COMPLETED' || value === 'MANUAL_COMPLETE') return 'bg-success';
         if (value === 'FAILED' || value === 'FAILURE') return 'bg-danger';
         if (/(^|[^A-Z])SUCCESS/.test(value)) return 'bg-success'; // counted as Completed in the summary tiles
         return 'bg-secondary';
@@ -1056,14 +1043,27 @@ angular.module('quoteManagement')
       // goToTab: a count in the summary card takes the person to the one Processing tab, where the steps and their errors are.
       $scope.toggleStepFocus = function(tone, fromCard) {
         $scope.ui.stepFocus = $scope.ui.stepFocus === tone ? '' : tone;
-        // In the summary card a count opens the coloured step tiles, filtered to that status.
-        if ($scope.ui.stepFocus && fromCard) $scope.ui.stepsOpen = true;
+        // In the summary card a count opens the steps pop-up, filtered to that status.
+        if ($scope.ui.stepFocus && fromCard) $scope.openSteps();
       };
-      $scope.toggleSteps = function() { $scope.ui.stepsOpen = !$scope.ui.stepsOpen; };
+      var stepsReturnFocus = null;
+      $scope.openSteps = function() {
+        stepsReturnFocus = document.activeElement;
+        $scope.ui.stepsOpen = true;
+        focusElement('steps-pop-close');
+      };
+      $scope.closeSteps = function() {
+        if (!$scope.ui.stepsOpen) return;
+        $scope.ui.stepsOpen = false;
+        focusTimers.push($timeout(function() {
+          if (stepsReturnFocus && document.documentElement.contains(stepsReturnFocus)) stepsReturnFocus.focus();
+        }));
+      };
+      $scope.stepsKeydown = function(event) { trapDialogFocus(event, 'steps-pop', $scope.closeSteps); };
       $scope.showAllSteps = function() { $scope.ui.stepFocus = ''; };
       $scope.stepTone = function(step) { return QuoteJourney.toneOf(step.stepStatus); };
       $scope.stepVisible = function(step) { return !$scope.ui.stepFocus || step.tone === $scope.ui.stepFocus; };
-      var KEEPS_STEP_PICK = '.qm-steplist, .qm-steps, .qm-tabset, a, button, input, select, textarea, label, [role="dialog"]';
+      var KEEPS_STEP_PICK = '.qm-steplist, .qm-sp, .qm-tabset, a, button, input, select, textarea, label, [role="dialog"]';
       function onDocumentClick(event) {
         var target = event.target;
         if (!$scope.ui.stepFocus || !target || !target.closest || target.closest(KEEPS_STEP_PICK)) return;
@@ -1109,14 +1109,17 @@ angular.module('quoteManagement')
       var profileKeys = ['customerName', 'tradingName'];
       $scope.customerDetailFields = $scope.customerFields.filter(function(field) { return profileKeys.indexOf(field[0]) === -1; });
       // Customer tab: only the fields QuoteData actually returned, in one flat set; an empty field is not shown.
+      // The three IDs below are already in the System IDs card above the tabs, so they are not repeated here (the CSV keeps them).
+      var IN_SYSTEM_IDS = ['existingCustomerId', 'existingAgreementId', 'amdocsCustomerId'];
       $scope.customerFacts = function() {
-        return $scope.customerDetailFields.filter(function(field) { return $scope.canCopy($scope.customer[field[0]]); });
+        return $scope.customerDetailFields.filter(function(field) {
+          return IN_SYSTEM_IDS.indexOf(field[0]) === -1 && $scope.canCopy($scope.customer[field[0]]);
+        });
       };
       var FACT_ICONS = {
         organizationType: 'bi-building', channelType: 'bi-diagram-2', customerType: 'bi-person-badge', customerSubType: 'bi-person-lines-fill',
         industry: 'bi-briefcase', subIndustry: 'bi-briefcase', sic4: 'bi-hash', specialPopulation: 'bi-stars',
-        custDivisionId: 'bi-grid', custRegionId: 'bi-globe2', existingCustomerId: 'bi-fingerprint',
-        existingAgreementId: 'bi-file-earmark-text', amdocsCustomerId: 'bi-fingerprint'
+        custDivisionId: 'bi-grid', custRegionId: 'bi-globe2',
       };
       $scope.factIcon = function(key) { return FACT_ICONS[key] || 'bi-dot'; };
       $scope.isIdField = function(key) { return /id$/i.test(key) || key === 'sic4'; };
@@ -1306,41 +1309,10 @@ angular.module('quoteManagement')
         return !$scope.completionSucceeded && $scope.quote && /(^|_)FAIL(ED|URE)($|_)/.test(normalizeState($scope.quote.state));
       };
 
-      // What "Mark completed" sends: every step QuoteData returned, except those that are Not required,
-      // each identified by its primary id. A step QuoteData sent without a usable id cannot be updated, so it blocks the action.
-      function payloadId(id) {
-        if (typeof id === 'number') return isFinite(id) && id > 0 && Math.floor(id) === id && id <= 9007199254740991 ? id : null;
-        if (typeof id !== 'string') return null;
-        if (/^[1-9][0-9]{0,15}$/.test(id) && Number(id) <= 9007199254740991) return Number(id);
-        return /^[A-Za-z0-9_-]{1,64}$/.test(id) ? id : null;
-      }
-      function buildCompletionPlan() {
-        var plan = { steps: [], notRequired: 0, alreadyCompleted: 0, blocked: [], tooMany: false };
-        var seen = Object.create(null);
-        $scope.processingSteps.forEach(function(step) {
-          var status = QuoteJourney.normalizeStatus(step.stepStatus);
-          if (status === 'NOT_REQUIRED') { plan.notRequired++; return; }
-          var id = payloadId(step.id);
-          var name = typeof step.stepName === 'string' ? step.stepName.trim() : '';
-          if (id === null || !name || name.length > 200 || seen[String(id)]) {
-            plan.blocked.push(step);
-            return;
-          }
-          seen[String(id)] = true;
-          if (status === 'SUCCESS') plan.alreadyCompleted++;
-          plan.steps.push({ id: id, stepName: name, stepStatus: step.stepStatus, label: $scope.stepLabel(name), willChange: status !== 'SUCCESS' });
-        });
-        plan.tooMany = plan.steps.length > 500;
-        plan.toComplete = plan.steps.length - plan.alreadyCompleted;
-        return plan;
-      }
-
       $scope.openCompleteDialog = function() {
         if (!$scope.isFailed() || !$scope.mayComplete() || $scope.completeSubmitting) return;
         returnFocus = document.activeElement;
-        $scope.completeContext = {
-          quoteRequestId: $scope.quote.quoteRequestId, ticketNumber: $scope.quote.supportTicketNumber, plan: buildCompletionPlan()
-        };
+        $scope.completeContext = { quoteRequestId: $scope.quote.quoteRequestId, ticketNumber: $scope.quote.supportTicketNumber };
         $scope.completeDialogOpen = true;
         $scope.completeError = null;
         $scope.completeTrackingId = null;
@@ -1427,6 +1399,7 @@ angular.module('quoteManagement')
         var row = $scope.processingSteps.filter(function(s) { return s.id !== null && String(s.id) === String(step.id); })[0];
         if (row) row._open = true;
         $scope.ui.stepFocus = '';
+        $scope.ui.stepsOpen = false;
         $scope.errorItemId = '';
         $scope.selectedSiteId = null;
         $scope.activeTab = 'processing';
@@ -1461,9 +1434,8 @@ angular.module('quoteManagement')
       };
 
       $scope.canSubmitComplete = function() {
-        var plan = $scope.completeContext && $scope.completeContext.plan;
-        return !!plan && $scope.completeDialogOpen && $scope.isFailed() && $scope.mayComplete() &&
-          !plan.blocked.length && !plan.tooMany && ($scope.completeForm.comment || '').trim().length <= 1000 && !$scope.completeSubmitting;
+        return $scope.completeDialogOpen && $scope.isFailed() && $scope.mayComplete() &&
+          ($scope.completeForm.comment || '').trim().length <= 1000 && !$scope.completeSubmitting;
       };
 
       $scope.submitComplete = function() {
@@ -1471,10 +1443,10 @@ angular.module('quoteManagement')
         $scope.completeSubmitting = true;
         $scope.completeError = null;
 
-        QuoteService.completeQuote($scope.quote.quoteRequestId, $scope.completeContext.plan.steps, ($scope.completeForm.comment || '').trim()).then(function() {
+        QuoteService.completeQuote($scope.quote.quoteRequestId, ($scope.completeForm.comment || '').trim()).then(function() {
           $scope.completeSubmitting = false;
           $scope.completionSucceeded = true;
-          $scope.completionNotice = 'Quote marked Completed. All its steps were set to Completed.';
+          $scope.completionNotice = 'Quote marked Manual complete.';
           $scope.closeCompleteDialog();
           restoreFocusAfterLoad = true;
           $scope.loadQuote();
@@ -1597,6 +1569,7 @@ angular.module('quoteManagement')
       $scope.loadQuote = function() {
         var generation = ++requestGeneration;
         $scope.ui.stepFocus = '';
+        $scope.ui.stepsOpen = false;
         $scope.loading = true;
         $scope.error = null;
         $scope.errorDetail = null;
@@ -1611,8 +1584,7 @@ angular.module('quoteManagement')
         $scope.promotionGroupRows = [];
         $scope.processingSteps = [];
         $scope.errorRows = [];
-        $scope.events = [];
-        $scope.idRows = [];
+          $scope.idRows = [];
         $scope.monitoring = null;
         $scope.failureSummary = null;
         $scope.contract = { soa: null, msa: null };
@@ -1630,7 +1602,7 @@ angular.module('quoteManagement')
             return;
           }
           hydrateQuote(res.data);
-          if ($scope.completionSucceeded) $scope.quote.state = 'COMPLETED';
+          if ($scope.completionSucceeded) $scope.quote.state = 'MANUAL_COMPLETE';
           $scope.loading = false;
           if (restoreFocusAfterLoad) {
             restoreFocusAfterLoad = false;
