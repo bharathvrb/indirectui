@@ -119,7 +119,7 @@ angular.module('quoteManagement')
 
     // A state that contains the word SUCCESS (SUCCESS, SUCCESSFUL, PARTIAL_SUCCESS, ...) counts as Completed, as COMPLETED does.
     // The word must start a word, so UNSUCCESSFUL is not mistaken for it.
-    function isCompleted(state) { return state === 'COMPLETED' || /(^|[^A-Z])SUCCESS/.test(state); }
+    function isCompleted(state) { return state === 'COMPLETED' || state === 'MANUAL_COMPLETE' || /(^|[^A-Z])SUCCESS/.test(state); }
 
     // Counts for the quotes that were loaded (the 25 on screen). Every quote falls in exactly one of the five groups,
     // so Received + In progress + Failed + Completed + Other always adds up to the total.
@@ -223,7 +223,7 @@ angular.module('quoteManagement')
     function stateLabel(value) {
       var labels = {
         RECEIVED: 'Received', IN_PROGRESS: 'In progress', PENDING_APPROVAL: 'Pending approval',
-        COMPLETED: 'Completed', FAILED: 'Failed', FAILURE: 'Failure'
+        COMPLETED: 'Completed', MANUAL_COMPLETE: 'Manual complete', FAILED: 'Failed', FAILURE: 'Failure'
       };
       return labels[normalizeState(value)] || text(value) || '—';
     }

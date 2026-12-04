@@ -1416,6 +1416,21 @@ describe('Unified quote search workspace', function() {
       expect(page.querySelector('a.qm-search-link, #tour-open')).toBeNull();
     });
 
+    it('Home leaves out the External ID column (the shared table keeps it everywhere else)', function() {
+      start('QuoteListCtrl', '/quotes');
+      resolve(0, [{ quoteRequestId: 'Q-1', externalId: 'EXT-1', state: 'FAILED' }]);
+      var home = mount();
+      var heads = function(page) { return Array.prototype.map.call(page.querySelectorAll('thead th'), function(n) { return n.textContent.trim(); }); };
+      expect(heads(home)).not.toContain('External ID');
+      expect(home.querySelectorAll('tbody td').length).toBe(8);
+      expect(home.textContent).not.toContain('EXT-1');
+    });
+
+    it('counts a Manual complete quote as Completed', function() {
+      expect(view.stateLabel('MANUAL_COMPLETE')).toBe('Manual complete');
+      expect(view.summary([{ state: 'MANUAL_COMPLETE' }, { state: 'COMPLETED' }, { state: 'FAILED' }]).completed).toBe(2);
+    });
+
     it('Search has no Refresh button and no repeated subtitle, and Clear sits next to Search like on Sales Support Tickets; Home keeps Refresh', function() {
       window.APP_CONFIG.quoteDataLookupOnly = true;
       start('QuoteListCtrl', '/search');

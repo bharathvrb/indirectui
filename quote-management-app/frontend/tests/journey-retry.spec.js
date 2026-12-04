@@ -92,21 +92,42 @@ describe('Quote journey, quote retry and Mark completed', function() {
       expect(page.querySelector('#spotlight-errors').textContent).toContain('View details');
       expect(page.querySelector('#spotlight-steps')).toBeNull();
       var toggle = page.querySelector('#journey-steps-toggle');
-      expect(toggle.textContent).toContain('Show all 5 steps');
-      expect(page.querySelector('#journey-steps').classList.contains('is-open')).toBe(false);
+      expect(toggle.textContent).toContain('View all 5 steps');
+      expect(document.getElementById('steps-pop')).toBeNull();
       click(toggle);
-      expect(toggle.textContent).toContain('Hide steps');
-      expect(page.querySelector('#journey-steps').classList.contains('is-open')).toBe(true);
-      var tiles = page.querySelectorAll('#journey-steps .qm-step');
+      var pop = document.getElementById('steps-pop');
+      expect(pop.getAttribute('role')).toBe('dialog');
+      expect(pop.getAttribute('aria-modal')).toBe('true');
+      var tiles = pop.querySelectorAll('.qm-step');
       expect(Array.prototype.map.call(tiles, function(t) { return /is-(\w+)/.exec(t.className)[1]; })).toEqual(['success', 'success', 'failure', 'pending', 'pending']);
       expect(tiles[0].textContent).toContain('Success');
       expect(tiles[2].textContent).toContain('Failed');
+      expect(pop.querySelectorAll('.qm-sp-strip i').length).toBe(5);
+      expect(pop.textContent).toContain('2 of 5 steps finished');
+      scope.closeSteps(); root.$digest();
+      expect(document.getElementById('steps-pop')).toBeNull();
+    });
+
+    it('closes the steps pop-up with Escape, its close button or the backdrop, and keeps focus inside while open', function() {
+      var page = start();
+      var toggle = page.querySelector('#journey-steps-toggle');
+      toggle.focus(); click(toggle); flushFocus();
+      expect(document.activeElement.id).toBe('steps-pop-close');
+      scope.stepsKeydown({ key: 'Tab', shiftKey: true, preventDefault: function() {} });
+      expect(document.getElementById('steps-pop').contains(document.activeElement)).toBe(true);
+      scope.stepsKeydown({ key: 'Escape', preventDefault: function() {} }); root.$digest(); flushFocus();
+      expect(document.getElementById('steps-pop')).toBeNull();
+      expect(document.activeElement).toBe(toggle);
+      click(toggle);
+      click(document.querySelector('.qm-sp-backdrop'));
+      expect(document.getElementById('steps-pop')).toBeNull();
     });
 
     it('opens a step in the Processing tab when its tile is clicked', function() {
       var page = start();
       click(page.querySelector('#journey-steps-toggle'));
-      click(page.querySelector('#journey-steps .qm-step.is-failure .qm-step-open'));
+      click(document.querySelector('#steps-pop .qm-step.is-failure .qm-step-open'));
+      expect(document.getElementById('steps-pop')).toBeNull();
       expect(scope.activeTab).toBe('processing');
       expect(page.querySelector('#detail-panel-processing .qm-steprow.is-failure').classList.contains('is-open')).toBe(true);
     });
@@ -269,8 +290,9 @@ describe('Quote journey, quote retry and Mark completed', function() {
       expect(Array.prototype.map.call(chips, function(b) { return b.textContent.replace(/\s+/g, ' ').trim(); })).toEqual(['2 success', '1 failed', '2 pending']);
       expect(page.querySelector('.qm-showall')).toBeNull();
       click(page.querySelector('.qm-journey-counts .is-pending button'));
-      expect(page.querySelector('#journey-steps').classList.contains('is-open')).toBe(true);
-      expect(Array.prototype.map.call(page.querySelectorAll('#journey-steps .qm-step .qm-step-name'), function(n) { return n.textContent.trim(); })).toEqual(['ADD_SITE', 'CONTRACT_GENERATION']);
+      expect(document.getElementById('steps-pop')).not.toBeNull();
+      expect(Array.prototype.map.call(document.querySelectorAll('#steps-pop .qm-step .qm-step-name'), function(n) { return n.textContent.trim(); })).toEqual(['ADD_SITE', 'CONTRACT_GENERATION']);
+      scope.closeSteps(); root.$digest();
       scope.setTab('processing'); root.$digest();
       expect(rowNames(page)).toEqual(['ADD_SITE', 'CONTRACT_GENERATION']);
       expect(page.querySelector('.qm-journey-counts .is-pending button').getAttribute('aria-pressed')).toBe('true');
@@ -422,17 +444,10 @@ describe('Quote journey, quote retry and Mark completed', function() {
       expect(scope.isCopied('')).toBe(false);
     });
 
-    it('shows the quote identity in the tab bar only once the header has scrolled away', function() {
+    it('does not show the quote ID or state in front of the tabs', function() {
       var page = start();
       expect(page.querySelector('.qm-tab-context')).toBeNull();
-      scope.ui.compact = true;
-      root.$digest();
-      var chip = page.querySelector('.qm-tab-context');
-      expect(chip.textContent).toContain('EXT-SYNTHETIC');
-      expect(chip.textContent).toContain('Failed');
-      scope.ui.compact = false;
-      root.$digest();
-      expect(page.querySelector('.qm-tab-context')).toBeNull();
+      expect(page.querySelector('.qm-tabset').children[1].tagName).toBe('BUTTON');
     });
   });
 
@@ -568,26 +583,20 @@ describe('Quote journey, quote retry and Mark completed', function() {
       return data;
     }
 
-    it('lists every step with what it becomes, leaving Not required steps out, and sends them with their primary ids', function() {
+    it('asks for confirmation, then sends only the quote id and the state, not a single step', function() {
       var page = start({ data: withNotRequired() });
       angular.element(page.querySelector('#mark-completed')).triggerHandler('click');
       root.$digest(); flushFocus();
       var dialog = document.getElementById('complete-dialog');
       expect(dialog.querySelector('#complete-comment')).not.toBeNull();
       expect(dialog.querySelector('label[for="complete-comment"]').textContent.trim()).toBe('Comment');
-      expect(dialog.textContent).toContain('5 steps and the quote itself will be set to Completed.');
-      expect(dialog.querySelectorAll('.qm-complete-steps li').length).toBe(5);
-      expect(dialog.querySelector('.qm-complete-steps').getAttribute('tabindex')).toBe('0'); // a long list scrolls, so the keyboard must reach it
-      expect(dialog.textContent).toContain('1 Not required step is left as they are');
+      expect(dialog.textContent).toContain('changes to Manual complete, which counts as Success. No step is changed.');
+      expect(dialog.querySelector('.qm-complete-steps')).toBeNull();
       expect(document.activeElement.id).toBe('complete-comment');
       expect(scope.canSubmitComplete()).toBe(true);
       scope.submitComplete(); scope.submitComplete(); root.$digest();
       expect(service.completeQuote).toHaveBeenCalledTimes(1);
-      var call = service.completeQuote.calls.mostRecent().args;
-      expect(call[0]).toBe('PARTNER-QUOTE-1-SYNTHETIC');
-      expect(call[2]).toBe('');
-      expect(call[1].map(function(step) { return step.id + ':' + step.stepName; }).sort()).toEqual(
-        ['1:ADDRESS_VALIDATION', '2:CREATE_CONTACT', '5:CREATE_PROPOSAL', '6:ADD_SITE', '9:CONTRACT_GENERATION']);
+      expect(service.completeQuote).toHaveBeenCalledWith('PARTNER-QUOTE-1-SYNTHETIC', '');
     });
 
     it('has an optional comment that is trimmed, sent with the completion and counted', function() {
@@ -600,7 +609,7 @@ describe('Quote journey, quote retry and Mark completed', function() {
       expect(document.getElementById('complete-dialog').textContent).toContain('27 / 1000');
       expect(scope.canSubmitComplete()).toBe(true);
       scope.submitComplete(); root.$digest();
-      expect(service.completeQuote.calls.mostRecent().args[2]).toBe('Fixed the address in Amdocs');
+      expect(service.completeQuote.calls.mostRecent().args[1]).toBe('Fixed the address in Amdocs');
       expect(document.getElementById('complete-comment').readOnly).toBe(true);
     });
 
@@ -618,67 +627,27 @@ describe('Quote journey, quote retry and Mark completed', function() {
       expect(document.getElementById('complete-comment').value).toBe('');
     });
 
-    it('turns numeric-string ids into numbers and reloads the quote after a success', function() {
-      var data = fixture();
-      data.stepExecutions.forEach(function(step) { step.id = String(step.id); });
-      start({ data: data });
+    it('reloads the quote after a success and shows it as Manual complete', function() {
+      start();
       scope.openCompleteDialog(); root.$digest();
       scope.submitComplete(); root.$digest();
-      expect(service.completeQuote.calls.mostRecent().args[1].map(function(step) { return step.id; }).sort(function(a, b) { return a - b; })).toEqual([1, 2, 5, 6, 9]);
       completions[0].resolve({ status: 200 }); root.$digest();
       expect(scope.completionSucceeded).toBe(true);
-      expect(scope.completionNotice).toBe('Quote marked Completed. All its steps were set to Completed.');
+      expect(scope.completionNotice).toBe('Quote marked Manual complete.');
+      expect(scope.getStateLabel('MANUAL_COMPLETE')).toBe('Manual complete');
+      expect(scope.getStateBadgeClass('MANUAL_COMPLETE')).toBe('bg-success');
       expect(scope.completeDialogOpen).toBe(false);
       expect(service.getQuote).toHaveBeenCalledTimes(2);
       expect(scope.isFailed()).toBe(false);
     });
 
-    it('blocks completion and says why when QuoteData sent a step without a usable id or name', function() {
+    it('can complete a failed quote even when QuoteData sent steps without ids, because steps are not sent', function() {
       var data = fixture();
       delete data.stepExecutions[3].id;
       start({ data: data });
       scope.openCompleteDialog(); root.$digest();
-      expect(scope.canSubmitComplete()).toBe(false);
-      expect(document.getElementById('complete-dialog').textContent).toContain('1 step came without a usable id from QuoteData');
-      expect(document.getElementById('complete-confirm').disabled).toBe(true);
-      scope.submitComplete(); root.$digest();
-      expect(service.completeQuote).not.toHaveBeenCalled();
-    });
-
-    it('blocks completion when two steps share an id', function() {
-      var duplicate = fixture(); duplicate.stepExecutions[1].id = 1;
-      start({ data: duplicate });
-      scope.openCompleteDialog(); root.$digest();
-      expect(scope.completeContext.plan.blocked.length).toBe(1);
-      expect(scope.canSubmitComplete()).toBe(false);
-    });
-
-    it('blocks completion for a step without a name', function() {
-      var nameless = fixture(); nameless.stepExecutions[0].stepName = '   ';
-      start({ data: nameless });
-      scope.openCompleteDialog(); root.$digest();
-      expect(scope.completeContext.plan.blocked.length).toBe(1);
-      expect(scope.canSubmitComplete()).toBe(false);
-    });
-
-    it('blocks completion for more than 500 steps', function() {
-      var big = fixture();
-      big.stepExecutions = [];
-      for (var i = 1; i <= 501; i++) big.stepExecutions.push({ id: i, stepName: 'STEP_' + i, stepStatus: 'PENDING' });
-      start({ data: big });
-      scope.openCompleteDialog(); root.$digest();
-      expect(scope.completeContext.plan.tooMany).toBe(true);
-      expect(scope.canSubmitComplete()).toBe(false);
-      expect(document.getElementById('complete-dialog').textContent).toContain('too many steps');
-    });
-
-    it('completes a failed quote whose steps list is empty, with an empty list', function() {
-      var data = fixture(); data.stepExecutions = [];
-      start({ data: data });
-      scope.openCompleteDialog(); root.$digest();
       expect(scope.canSubmitComplete()).toBe(true);
-      scope.submitComplete(); root.$digest();
-      expect(service.completeQuote).toHaveBeenCalledWith('PARTNER-QUOTE-1-SYNTHETIC', [], '');
+      expect(document.getElementById('complete-confirm').disabled).toBe(false);
     });
 
     [

@@ -6,7 +6,7 @@ angular.module('quoteManagement')
       rows: '<', loading: '<', error: '<', trackingId: '<', ready: '<',
       currentPage: '<', totalPages: '<', totalElements: '<', pageSize: '<',
       // latestOnly: show just this one page (the newest quotes) with no page controls.
-      latestOnly: '<?', emptyMessage: '@', idleMessage: '@', onPage: '&', onRetry: '&'
+      latestOnly: '<?', hideExternalId: '<?', emptyMessage: '@', idleMessage: '@', onPage: '&', onRetry: '&'
     },
     templateUrl: 'app/components/shared/quote-table.html',
     controller: ['QuoteViewService', '$element', '$timeout', function(QuoteViewService, $element, $timeout) {

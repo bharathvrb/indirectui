@@ -4,7 +4,6 @@
     <div class="qm-page-head">
       <div>
         <h1 id="quotes-heading" class="qm-title">{{pageMode === 'search' ? 'Search' : 'Quotes'}}</h1>
-        <p class="qm-subtitle mb-0 mt-1" ng-if="pageMode === 'home'">Filter the list and open a quote to see its status, steps and errors.</p>
       </div>
       <div class="qm-head-actions">
         <div class="qm-size-menu" ng-if="pageMode === 'home' && listEnabled">
@@ -67,13 +66,10 @@
           <i class="bi bi-search" aria-hidden="true"></i>
           <input id="quote-search" type="search" class="form-control" ng-model="searchTerm"
                  ng-change="onSearchChange()" ng-attr-placeholder="{{searchBy === 'text' ? 'Customer, opportunity or ticket number' : 'Paste or type the ' + typeLabel()}}"
-                 autocomplete="off" aria-describedby="quote-search-help quote-search-feedback" ng-attr-aria-invalid="{{!!searchError}}">
+                 autocomplete="off" aria-describedby="quote-search-feedback" ng-attr-aria-invalid="{{!!searchError}}">
         </div>
         <button type="submit" class="btn btn-primary"><i class="bi bi-arrow-repeat qm-spin me-2" aria-hidden="true" ng-if="loading"></i>Search</button>
         <button type="button" class="btn btn-outline-secondary" ng-click="clearFilters()">Clear</button>
-      </div>
-      <div class="qm-omnibar-foot">
-        <div id="quote-search-help" class="form-text" ng-if="searchBy !== 'text'">Opens the quote with exactly this {{typeLabel()}}.</div>
       </div>
       <div id="quote-search-feedback" class="qm-search-error" role="alert" ng-if="searchError">{{searchError}}</div>
     </div>
@@ -148,7 +144,7 @@
                  ng-change="applyFilters()" aria-describedby="quote-date-feedback" ng-attr-aria-invalid="{{!!validationError}}">
         </div>
         <div class="col-12 col-lg-6 d-flex align-items-end">
-          <p class="small text-muted mb-2"><i class="bi bi-sort-down me-1" aria-hidden="true"></i>{{pageMode === 'home' ? 'Narrows the quotes already loaded.' : 'Newest first.'}} Pick a suggestion or type a value, then press Enter.</p>
+          <p class="small text-muted mb-2"><i class="bi bi-sort-down me-1" aria-hidden="true"></i>Pick a suggestion or type a value, then press Enter.</p>
         </div>
       </div>
       </div></div>
@@ -172,6 +168,6 @@
     <quote-table rows="quotes" loading="loading" error="error" tracking-id="trackingId" ready="dataReady"
                current-page="currentPage" total-pages="totalPages" total-elements="totalElements" page-size="tablePageSize || pageSize"
                idle-message="{{lookupOnly ? 'Enter a quote request ID, external ID, or proposal ID to load a quote.' : requireTerm ? 'Enter something to search for.' : 'Fix the highlighted filters to see results.'}}"
-               on-page="goToPage(page)" on-retry="refresh()" latest-only="latestOnly && totalPages <= 1"></quote-table>
+               on-page="goToPage(page)" on-retry="refresh()" latest-only="latestOnly && totalPages <= 1" hide-external-id="pageMode === 'home'"></quote-table>
   </div>
 </div>
