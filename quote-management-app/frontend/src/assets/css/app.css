@@ -589,17 +589,6 @@ td.qm-empty-inline { display: table-cell; text-align: center; }
 .qm-journey-counts .is-progress::before { background: var(--qm-amber); }
 .qm-journey-counts .is-notrequired::before { background: transparent; border: 1.5px dashed var(--qm-muted); }
 
-.qm-spotlight { position: relative; display: flex; flex-wrap: wrap; gap: 14px 18px; align-items: flex-start; margin: 20px 24px 0; padding: 18px 20px; border-radius: 16px; border: 1px solid rgba(225, 29, 72, .28); background: linear-gradient(100deg, var(--qm-red-soft), var(--qm-surface) 78%); animation: rise .45s var(--qm-ease) both; overflow: hidden; }
-.qm-spotlight::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(180deg, #ff5d7e, var(--qm-red)); }
-.qm-spotlight-icon { display: grid; place-items: center; flex: none; width: 42px; height: 42px; border-radius: 13px; background: var(--qm-red); color: #fff; font-size: 1.25rem; box-shadow: 0 10px 20px -6px rgba(225, 29, 72, .55); }
-.qm-spotlight-body { flex: 1 1 280px; min-width: 0; }
-.qm-spotlight h3 { font-size: var(--fs-md); font-weight: 800; letter-spacing: -.02em; margin: 0 0 2px; }
-.qm-spotlight p { margin: 0; font-size: var(--fs-sm); }
-.qm-spotlight-error { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 9px !important; color: var(--qm-text); }
-.qm-spotlight-error code { color: var(--qm-red-text); font-weight: 600; }
-.qm-spotlight-meta { margin-top: 7px !important; color: var(--qm-muted); font-size: var(--fs-caption) !important; }
-.qm-spotlight-stage { font-weight: 600; color: var(--qm-text-soft); }
-.qm-spotlight-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 
 .qm-step { position: relative; display: flex; align-items: flex-start; gap: 12px; min-width: 0; padding: 13px 16px; border: 1px solid var(--qm-border); border-radius: 14px; background: var(--qm-surface-soft); transition: border-color .2s, box-shadow .2s, transform .25s var(--qm-ease), background-color .2s; animation: rise .45s var(--qm-ease) both; }
 .qm-step:hover { border-color: var(--qm-border-strong); box-shadow: var(--qm-shadow); transform: translateY(-2px); background: var(--qm-surface); }
@@ -682,10 +671,6 @@ td.qm-empty-inline { display: table-cell; text-align: center; }
 .qm-steps-toggle:active { transform: scale(.97); }
 .qm-chev { transition: transform .3s var(--qm-ease); }
 [aria-expanded="true"] > .qm-chev { transform: rotate(180deg); }
-.qm-spotlight { cursor: pointer; transition: box-shadow .25s, transform .25s var(--qm-ease); }
-.qm-spotlight:hover { box-shadow: 0 14px 30px -18px rgba(225, 29, 72, .55); }
-.qm-spotlight.is-open { cursor: default; }
-.qm-spotlight-actions { align-items: center; }
 
 /* ---------- Detail tabs: shared pieces ---------- */
 .qm-lbl { color: var(--qm-muted); font-size: var(--fs-label); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
@@ -1089,7 +1074,6 @@ body.is-login .app-topbar .qm-topbar-actions { margin-left: auto; }
     .qm-user { padding-left: 8px; gap: 6px; }
     .qm-topbar-actions { gap: 8px; }
     .qm-journey-head { padding-left: 16px; padding-right: 16px; }
-    .qm-spotlight { margin-left: 16px; margin-right: 16px; }
     .qm-ring { width: 56px; height: 56px; }
     .qm-auth-art { padding: 22px 20px 6px; }
     .recovery-dialog .qm-dialog-meta { grid-template-columns: 1fr; }
@@ -1310,7 +1294,7 @@ body.is-login .app-topbar .qm-topbar-actions { margin-left: auto; }
     .qm-steprow-when { grid-column: 2 / -1; align-items: flex-start; text-align: left; flex-direction: row; gap: 10px; }
 }
 
-/* ---- One Processing tab: each step carries its own errors ---- */
+/* ---- Errors tab: each step carries its own errors ---- */
 .qm-showall { display: inline-flex; align-items: center; gap: 7px; min-height: 34px; padding: 6px 14px; border: 1px solid var(--qm-primary); border-radius: 999px; background: var(--qm-primary-soft); color: var(--qm-primary); font: inherit; font-size: var(--fs-sm); font-weight: 700; cursor: pointer; }
 .qm-showall:hover { background: var(--qm-primary); color: #fff; }
 .qm-showall:focus-visible { outline: 3px solid var(--qm-primary); outline-offset: 2px; }
@@ -1340,7 +1324,7 @@ body.is-login .app-topbar .qm-topbar-actions { margin-left: auto; }
 .qm-state-panel.is-info > i { background: var(--qm-primary-soft); color: var(--qm-primary); box-shadow: 0 0 0 10px color-mix(in srgb, var(--qm-primary-soft) 45%, transparent); }
 /* Opened from a Dynamics case: one quote only, so no menu; the content uses the full width. */
 body.is-case .app-topbar, body.is-case .app-content { margin-left: 0 !important; }
-/* Step tiles in the summary card: each one opens that step in the Processing tab. */
+/* Step tiles in the summary card: a tile with errors opens that step in the Errors tab. */
 .qm-step-open { position: absolute; inset: 0; z-index: 1; width: 100%; border: 0; border-radius: inherit; background: transparent; cursor: pointer; }
 .qm-step-open:focus-visible { outline: 3px solid var(--qm-primary); outline-offset: 2px; }
 

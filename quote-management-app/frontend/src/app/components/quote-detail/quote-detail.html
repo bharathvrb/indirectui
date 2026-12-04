@@ -52,7 +52,7 @@
       <div class="qm-journey-intro">
         <h2 id="journey-title" class="qm-journey-title">Processing journey</h2>
         <p class="qm-journey-status" ng-switch="journey.status">
-          <span ng-switch-when="failure" ng-if="!(isFailed() && journey.spotlight)">Stopped at <strong>{{(journey.spotlight || journey.current).label}}</strong></span>
+          <span ng-switch-when="failure">Stopped at <strong>{{(journey.spotlight || journey.current).label}}</strong></span>
           <span ng-switch-when="success">All {{journey.applicable}} steps completed<span ng-if="journey.notRequired"> ({{journey.notRequired}} not required)</span></span>
           <span ng-switch-when="notrequired">All steps are not required</span>
           <span ng-switch-when="pending">All steps are pending</span>
@@ -68,25 +68,6 @@
       <button type="button" class="qm-steps-toggle" id="journey-steps-toggle" ng-click="openSteps()" aria-haspopup="dialog" aria-expanded="{{!!ui.stepsOpen}}">
         <i class="bi bi-grid-3x3-gap" aria-hidden="true"></i>View all {{journey.total}} steps
       </button>
-    </div>
-
-    <div class="qm-spotlight" ng-if="isFailed() && journey.spotlight" role="group" aria-labelledby="spotlight-title" id="failure-summary">
-      <span class="qm-spotlight-icon" aria-hidden="true"><i class="bi bi-x-octagon-fill"></i></span>
-      <div class="qm-spotlight-body">
-        <h3 id="spotlight-title">{{journey.spotlight.label}} failed</h3>
-        <p class="qm-spotlight-error" ng-if="journey.spotlight.error">
-          <code>{{displayValue(journey.spotlight.error.errorCode)}}</code>
-          <span>{{displayValue(journey.spotlight.error.errorMessage)}}</span>
-        </p>
-        <p class="qm-spotlight-meta">
-          <span class="qm-spotlight-stage">Step {{journey.spotlight.order}}<span ng-if="journey.spotlight.stepOrder === null || journey.spotlight.stepOrder === undefined"> of {{journey.total}}</span></span>
-          <span ng-if="journey.spotlight.scope && journey.spotlight.scope !== 'QUOTE'"> · {{humanize(journey.spotlight.scope)}} {{journey.spotlight.itemId}}</span>
-          <span ng-if="journey.spotlight.startedAt"> · started {{journey.spotlight.startedAt | date:'dd MMM, HH:mm:ss'}}</span>
-        </p>
-      </div>
-      <div class="qm-spotlight-actions">
-        <button type="button" id="spotlight-errors" class="btn btn-sm btn-outline-secondary" ng-click="showStepErrors(journey.spotlight)">View details<i class="bi bi-arrow-right ms-1" aria-hidden="true"></i></button>
-      </div>
     </div>
 
     <div qm-portal ng-if="ui.stepsOpen" ng-keydown="stepsKeydown($event)">
@@ -111,7 +92,7 @@
         <ol class="qm-sp-grid" aria-label="Processing steps in order">
           <li class="qm-step" ng-repeat="step in journey.steps | filter:stepVisible track by step._key" ng-class="['is-' + step.tone, {'is-current': step === journey.current}]"
               ng-style="{'animation-delay': ($index * 28) + 'ms'}">
-            <button type="button" class="qm-step-open" ng-click="showStepErrors(step)" aria-label="Open {{step.stepName}} ({{step.statusLabel}}) in the Processing tab"></button>
+            <button type="button" class="qm-step-open" ng-if="stepHasErrors(step)" ng-click="showStepErrors(step)" aria-label="Open the errors of {{step.stepName}} ({{step.statusLabel}}) in the Errors tab"></button>
             <span class="qm-step-icon" aria-hidden="true"><i class="bi {{step.icon}}"></i></span>
             <div class="qm-step-body">
               <span class="qm-step-name" title="{{step.stepName}}"><span ng-repeat="part in step.parts track by $index">{{part}}<wbr></span></span>
@@ -121,7 +102,7 @@
             <span class="qm-step-no" aria-hidden="true">{{step.order < 10 ? '0' + step.order : step.order}}</span>
           </li>
         </ol>
-        <footer class="qm-sp-foot">Pick a step to open its details in the Processing tab.</footer>
+        <footer class="qm-sp-foot">Pick a step marked with errors to open it in the Errors tab.</footer>
       </section>
     </div>
   </section>
@@ -224,7 +205,7 @@
   </div>
 
   <div ng-if="activeTab === 'sites'" role="tabpanel" id="detail-panel-sites" aria-labelledby="detail-tab-sites">
-    <p class="qm-section-hint"><i class="bi bi-hand-index" aria-hidden="true"></i>Select a site to scope products, promotions, processing and errors.</p>
+    <p class="qm-section-hint"><i class="bi bi-hand-index" aria-hidden="true"></i>Select a site to scope products, promotions and errors.</p>
     <div class="card qm-section-card" ng-if="sites.length === 0"><div class="qm-empty-inline">Sites: No records found</div></div>
     <div class="qm-site-grid">
       <article class="qm-site" ng-repeat="site in sites track by site._key" id="{{site._key}}" tabindex="-1"
@@ -378,23 +359,18 @@
     </section>
   </div>
 
-  <div ng-if="activeTab === 'processing'" role="tabpanel" id="detail-panel-processing" aria-labelledby="detail-tab-processing">
+  <div ng-if="activeTab === 'errors'" role="tabpanel" id="detail-panel-errors" aria-labelledby="detail-tab-errors">
     <div class="qm-monitor" ng-if="monitoringFacts().length" role="group" aria-label="Monitoring">
       <span class="qm-monitor-title"><i class="bi bi-activity" aria-hidden="true"></i>Monitoring</span>
       <span class="qm-monitor-fact" ng-repeat="fact in monitoringFacts() track by fact[0]"><b>{{fact[0]}}</b> {{fact[1]}}</span>
     </div>
 
     <div class="card qm-section-card qm-steplist-card">
-      <div class="qm-stepfilter" role="group" aria-label="Show steps by status" ng-if="journey.total">
-        <button type="button" class="qm-stepchip" ng-class="{'is-active': !ui.stepFocus}" aria-pressed="{{!ui.stepFocus}}" ng-click="showAllSteps()"><b>{{journey.total}}</b> all</button>
-        <button type="button" class="qm-stepchip is-{{chip.tone}}" ng-repeat="chip in stepChips() track by chip.tone" ng-class="{'is-active': ui.stepFocus === chip.tone}"
-                aria-pressed="{{ui.stepFocus === chip.tone}}" ng-click="toggleStepFocus(chip.tone)"><i class="qm-dot" aria-hidden="true"></i><b>{{chip.count}}</b> {{chip.label}}</button>
-      </div>
-      <p class="qm-empty-inline" ng-if="filteredProcessingSteps().length === 0 && !orphanErrors().length">Processing steps: No records found</p>
+      <p class="qm-empty-inline" ng-if="errorSteps().length === 0 && !orphanErrors().length">No errors were reported for this quote.</p>
       <div class="qm-filter-summary qm-steplist-filter" ng-if="errorItemId"><span><i class="bi bi-funnel-fill me-1" aria-hidden="true"></i>Product item: {{errorItemId}}</span> <button type="button" class="btn btn-sm btn-outline-secondary" ng-click="clearErrorItemFilter()">Clear</button></div>
-      <ol class="qm-steplist" ng-if="filteredProcessingSteps().length || orphanErrors().length" aria-label="Processing steps and their errors">
+      <ol class="qm-steplist" ng-if="errorSteps().length || orphanErrors().length" aria-label="Steps with errors">
         <li class="qm-steprow is-{{stepTone(step)}}" id="step-{{step._key}}" tabindex="-1" ng-class="{'is-open': isStepOpen(step) && stepErrors(step).length}"
-            ng-repeat="step in filteredProcessingSteps() track by step._key">
+            ng-repeat="step in errorSteps() track by step._key">
           <span class="qm-steprow-no">{{displayValue(step.stepOrder)}}</span>
           <span class="qm-steprow-main">
             <span class="qm-steprow-name">{{displayValue(step.stepName)}}</span>
@@ -433,7 +409,7 @@
           </ol>
           <p class="qm-steprow-noerrors" ng-if="stepTone(step) === 'failure' && !stepErrors(step).length">QuoteData sent no error details for this step.</p>
         </li>
-        <li class="qm-steprow qm-steprow-orphans" ng-if="orphanErrors().length && !ui.stepFocus">
+        <li class="qm-steprow qm-steprow-orphans" ng-if="orphanErrors().length">
           <span class="qm-steprow-no"><i class="bi bi-bug" aria-hidden="true"></i></span>
           <span class="qm-steprow-main"><span class="qm-steprow-name">Other errors</span><span class="qm-steprow-scope">Not tied to a step</span></span>
           <ol class="qm-error-list qm-steprow-errors" aria-label="Errors not tied to a step, newest first">

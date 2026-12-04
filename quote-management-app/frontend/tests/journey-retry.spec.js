@@ -82,15 +82,13 @@ describe('Quote journey, quote retry and Mark completed', function() {
   function key(name, shift) { return { key: name, shiftKey: !!shift, preventDefault: jasmine.createSpy('preventDefault') }; }
 
   function click(node) { node.dispatchEvent(new MouseEvent('click', { bubbles: true })); root.$digest(); }
-  function rowNames(page) { return Array.prototype.map.call(page.querySelectorAll('#detail-panel-processing .qm-steprow:not(.qm-steprow-orphans) .qm-steprow-name'), function(n) { return n.textContent.trim(); }); }
+  function rowNames(page) { return Array.prototype.map.call(page.querySelectorAll('#detail-panel-errors .qm-steprow:not(.qm-steprow-orphans) .qm-steprow-name'), function(n) { return n.textContent.trim(); }); }
 
-  describe('the summary card and the one Processing tab', function() {
-    it('shows the failure once, with a single action, and the coloured step tiles behind one Show all / Hide steps button', function() {
+  describe('the summary card and the Errors tab', function() {
+    it('has no failure panel: the failure is the status line, the counts and the steps pop-up behind one View all button', function() {
       var page = start();
-      expect(page.querySelectorAll('.qm-spotlight').length).toBe(1);
-      expect(page.querySelectorAll('.qm-spotlight-actions button').length).toBe(1);
-      expect(page.querySelector('#spotlight-errors').textContent).toContain('View details');
-      expect(page.querySelector('#spotlight-steps')).toBeNull();
+      expect(page.querySelector('.qm-spotlight, #spotlight-errors, #failure-summary')).toBeNull();
+      expect(page.querySelector('.qm-journey-status').textContent).toContain('Stopped at');
       var toggle = page.querySelector('#journey-steps-toggle');
       expect(toggle.textContent).toContain('View all 5 steps');
       expect(document.getElementById('steps-pop')).toBeNull();
@@ -123,46 +121,38 @@ describe('Quote journey, quote retry and Mark completed', function() {
       expect(document.getElementById('steps-pop')).toBeNull();
     });
 
-    it('opens a step in the Processing tab when its tile is clicked', function() {
+    it('opens a step in the Errors tab when its tile is clicked', function() {
       var page = start();
       click(page.querySelector('#journey-steps-toggle'));
       click(document.querySelector('#steps-pop .qm-step.is-failure .qm-step-open'));
       expect(document.getElementById('steps-pop')).toBeNull();
-      expect(scope.activeTab).toBe('processing');
-      expect(page.querySelector('#detail-panel-processing .qm-steprow.is-failure').classList.contains('is-open')).toBe(true);
+      expect(scope.activeTab).toBe('errors');
+      expect(page.querySelector('#detail-panel-errors .qm-steprow.is-failure').classList.contains('is-open')).toBe(true);
     });
 
-    it('has no Errors tab and no errors pop-up: the failed step and its errors are in the Processing tab', function() {
+    it('has an Errors tab and no Processing tab', function() {
       var page = start();
-      expect(scope.tabs.map(function(t) { return t.id; })).not.toContain('errors');
-      expect(page.querySelector('#detail-tab-errors, #detail-panel-errors, #error-dialog')).toBeNull();
-      expect(scope.tabs.map(function(t) { return t.id; })).toContain('processing');
+      var ids = scope.tabs.map(function(t) { return t.id; });
+      expect(ids).toContain('errors');
+      expect(ids).not.toContain('processing');
+      expect(page.querySelector('#detail-tab-errors').textContent).toContain('Errors');
+      expect(page.querySelector('#detail-tab-processing')).toBeNull();
     });
 
-    it('opens the Processing tab with the failed step open and its error shown, from View details', function() {
+    it('only tiles of steps with errors or a failure are buttons', function() {
       var page = start();
-      var button = page.querySelector('#spotlight-errors');
-      expect(scope.activeTab).not.toBe('processing');
-      angular.element(button).triggerHandler('click');
-      root.$digest();
-      expect(scope.activeTab).toBe('processing');
-      var failed = page.querySelector('#detail-panel-processing .qm-steprow.is-failure');
-      expect(failed.querySelector('.qm-steprow-name').textContent.trim()).toBe('CREATE_PROPOSAL');
-      expect(failed.classList.contains('is-open')).toBe(true);
-      var cards = failed.querySelectorAll('.qm-error');
-      expect(cards.length).toBe(1);
-      expect(cards[0].textContent).toContain('CREATE_PROPOSAL_POLLING_ERROR');
-      expect(cards[0].textContent).toContain('Polling API timed out');
-      expect(failed.querySelector('.qm-steprow-errs').getAttribute('aria-expanded')).toBe('true');
-      expect(failed.querySelector('.qm-steprow-errs').textContent).toContain('1 error');
-      flushFocus();
-      expect(document.activeElement).toBe(failed);
+      click(page.querySelector('#journey-steps-toggle'));
+      var tiles = document.querySelectorAll('#steps-pop .qm-step');
+      var buttons = document.querySelectorAll('#steps-pop .qm-step-open');
+      expect(tiles.length).toBe(5);
+      expect(buttons.length).toBe(1);
+      expect(buttons[0].closest('.qm-step').classList.contains('is-failure')).toBe(true);
     });
 
-    it('opens the failed step by default when the Processing tab is opened on its own, and any step with errors can be toggled', function() {
+    it('opens the failed step by default when the Errors tab is opened on its own, and any step with errors can be toggled', function() {
       var page = start();
-      scope.setTab('processing'); root.$digest();
-      var failed = page.querySelector('#detail-panel-processing .qm-steprow.is-failure');
+      scope.setTab('errors'); root.$digest();
+      var failed = page.querySelector('#detail-panel-errors .qm-steprow.is-failure');
       expect(failed.classList.contains('is-open')).toBe(true);
       click(failed.querySelector('.qm-steprow-errs'));
       expect(failed.classList.contains('is-open')).toBe(false);
@@ -171,26 +161,24 @@ describe('Quote journey, quote retry and Mark completed', function() {
       click(failed.querySelector('.qm-steprow-errs'));
       expect(failed.querySelectorAll('.qm-error').length).toBe(1);
       // Steps without errors have nothing to open.
-      expect(page.querySelectorAll('#detail-panel-processing .qm-steprow:not(.is-failure) .qm-steprow-errs').length).toBe(0);
+      expect(page.querySelectorAll('#detail-panel-errors .qm-steprow:not(.is-failure) .qm-steprow-errs').length).toBe(0);
     });
 
     it('lists an error that belongs to no step under "Other errors", so nothing QuoteData reported is left out', function() {
       var page = start();
-      scope.setTab('processing'); root.$digest();
-      var orphans = page.querySelector('#detail-panel-processing .qm-steprow-orphans');
+      scope.setTab('errors'); root.$digest();
+      var orphans = page.querySelector('#detail-panel-errors .qm-steprow-orphans');
       expect(orphans.textContent).toContain('Other errors');
       expect(orphans.querySelectorAll('.qm-error').length).toBe(1);
       expect(orphans.textContent).toContain('UNLINKED');
-      expect(page.querySelector('#detail-panel-processing .qm-steprow.is-failure').textContent).not.toContain('UNLINKED');
-      scope.ui.stepFocus = 'success'; root.$digest();
-      expect(page.querySelector('#detail-panel-processing .qm-steprow-orphans')).toBeNull(); // not part of a status pick
+      expect(page.querySelector('#detail-panel-errors .qm-steprow.is-failure').textContent).not.toContain('UNLINKED');
     });
 
     it('says so when QuoteData sent no error details for the failed step', function() {
       var data = fixture(); data.errorDetails = [];
       var page = start({ data: data });
-      scope.setTab('processing'); root.$digest();
-      var failed = page.querySelector('#detail-panel-processing .qm-steprow.is-failure');
+      scope.setTab('errors'); root.$digest();
+      var failed = page.querySelector('#detail-panel-errors .qm-steprow.is-failure');
       expect(failed.textContent).toContain('QuoteData sent no error details for this step.');
       expect(failed.querySelectorAll('.qm-error').length).toBe(0);
       expect(failed.querySelector('.qm-steprow-errs')).toBeNull();
@@ -210,32 +198,23 @@ describe('Quote journey, quote retry and Mark completed', function() {
       var ring = page.querySelector('.qm-ring');
       expect(ring.getAttribute('aria-label')).toBe('2 of 5 steps finished');
       expect(ring.textContent).toContain('40%');
-      // The failure panel below already names the step, so the status line stays empty then.
-      expect(page.querySelector('.qm-spotlight h3').textContent).toContain('CREATE_PROPOSAL failed');
-      expect(page.querySelector('.qm-journey-status').textContent.trim()).toBe('');
+      // The status line names the stopped step; there is no separate failure panel.
+      expect(page.querySelector('.qm-journey-status').textContent).toContain('Stopped at CREATE_PROPOSAL');
       expect(page.querySelectorAll('.qm-phase, .qm-phases').length).toBe(0);
-      scope.setTab('processing'); root.$digest();
-      // Failed steps first, then pending, then finished ones; each group by step order.
-      expect(rowNames(page)).toEqual(['CREATE_PROPOSAL', 'ADD_SITE', 'CONTRACT_GENERATION', 'ADDRESS_VALIDATION', 'CREATE_CONTACT']);
-      var numbers = Array.prototype.map.call(page.querySelectorAll('#detail-panel-processing .qm-steprow-no'), function(n) { return n.textContent.trim(); }).slice(0, 5);
-      expect(numbers.length).toBe(5);
+      click(page.querySelector('#journey-steps-toggle'));
+      // Steps run in order in the pop-up.
+      expect(Array.prototype.map.call(document.querySelectorAll('#steps-pop .qm-step .qm-step-name'), function(n) { return n.textContent.trim(); }))
+        .toEqual(['ADDRESS_VALIDATION', 'CREATE_CONTACT', 'CREATE_PROPOSAL', 'ADD_SITE', 'CONTRACT_GENERATION']);
+      scope.closeSteps(); root.$digest();
       expect(page.querySelector('.qm-journey-counts').textContent.replace(/\s+/g, ' ')).toContain('2 success 1 failed 2 pending');
     });
 
-    it('shows the failure summary (UI-03) with stage, step, error code and message only when the quote failed', function() {
-      var page = start();
-      var summary = page.querySelector('#failure-summary');
-      expect(summary.textContent).toContain('CREATE_PROPOSAL failed');
-      expect(summary.textContent).toContain('Step 3 of 5');
-      expect(summary.textContent).toContain('CREATE_PROPOSAL_POLLING_ERROR');
-      expect(summary.textContent).toContain('Polling API timed out');
-      expect(summary.textContent).not.toMatch(/attempt/i);
+    it('has no separate failure panel for a failed quote', function() {
+      expect(start().querySelector('#failure-summary, .qm-spotlight')).toBeNull();
     });
 
-    it('omits the failure summary while the quote is not in a failed state', function() {
-      var page = start({ data: fixture('IN_PROGRESS') });
-      expect(page.querySelector('#failure-summary')).toBeNull();
-      expect(page.querySelector('.qm-journey')).not.toBeNull();
+    it('has no separate failure panel for an in-progress quote either', function() {
+      expect(start({ data: fixture('IN_PROGRESS') }).querySelector('#failure-summary, .qm-spotlight')).toBeNull();
     });
 
     it('hides the journey when QuoteData returns no steps', function() {
@@ -265,21 +244,20 @@ describe('Quote journey, quote retry and Mark completed', function() {
       expect(page.querySelector('.qm-journey-status').textContent).toContain('All 2 steps completed (2 not required)');
       expect(page.querySelector('.qm-ring').getAttribute('aria-label')).toBe('2 of 2 steps finished');
       expect(page.querySelector('.qm-ring span').textContent).toBe('100%');
-      scope.setTab('processing'); root.$digest();
-      var rows = Array.prototype.map.call(page.querySelectorAll('#detail-panel-processing .qm-steprow:not(.qm-steprow-orphans)'), function(node) {
-        return node.querySelector('.qm-steprow-name').textContent.trim() + ' ' + (node.querySelector('.badge') ? node.querySelector('.badge').textContent.trim() : '');
+      click(page.querySelector('#journey-steps-toggle'));
+      var tiles = Array.prototype.map.call(document.querySelectorAll('#steps-pop .qm-step'), function(node) {
+        return node.querySelector('.qm-step-name').textContent.trim() + ' ' + node.querySelector('.qm-step-meta').textContent.trim();
       });
-      expect(rows).toEqual(['ADDRESS_VALIDATION Success', 'CREATE_CUSTOMER Success', 'CREATE_CONTACT Not required', 'CREATE_SITE Not required']);
-      expect(page.querySelectorAll('#detail-panel-processing .qm-steprow.is-notrequired').length).toBe(2);
+      expect(tiles).toEqual(['ADDRESS_VALIDATION Success', 'CREATE_CONTACT Not required', 'CREATE_CUSTOMER Success', 'CREATE_SITE Not required']);
+      expect(document.querySelectorAll('#steps-pop .qm-step.is-notrequired').length).toBe(2);
       expect(page.querySelector('.qm-journey-counts .is-notrequired').textContent).toMatch(/2\s+not required/);
     });
 
-    it('lists the Not required steps in the Processing tab too', function() {
+    it('does not list steps without errors in the Errors tab', function() {
       var page = start({ data: completedWithNotRequired() });
-      scope.setTab('processing'); root.$digest();
-      var rows = Array.prototype.map.call(page.querySelectorAll('#detail-panel-processing .qm-steprow'), function(row) { return row.textContent.replace(/\s+/g, ' '); });
-      expect(rows.length).toBe(4);
-      expect(rows.filter(function(text) { return text.indexOf('Not required') !== -1; }).length).toBe(2);
+      scope.setTab('errors'); root.$digest();
+      expect(page.querySelectorAll('#detail-panel-errors .qm-steprow').length).toBe(0);
+      expect(page.querySelector('#detail-panel-errors').textContent).toContain('No errors were reported for this quote.');
     });
   });
 
@@ -293,45 +271,34 @@ describe('Quote journey, quote retry and Mark completed', function() {
       expect(document.getElementById('steps-pop')).not.toBeNull();
       expect(Array.prototype.map.call(document.querySelectorAll('#steps-pop .qm-step .qm-step-name'), function(n) { return n.textContent.trim(); })).toEqual(['ADD_SITE', 'CONTRACT_GENERATION']);
       scope.closeSteps(); root.$digest();
-      scope.setTab('processing'); root.$digest();
-      expect(rowNames(page)).toEqual(['ADD_SITE', 'CONTRACT_GENERATION']);
       expect(page.querySelector('.qm-journey-counts .is-pending button').getAttribute('aria-pressed')).toBe('true');
       expect(page.querySelector('.qm-journey-counts .is-success button').getAttribute('aria-pressed')).toBe('false');
       expect(page.querySelector('.qm-showall').textContent).toContain('Show all 5');
     });
 
-    it('brings every step back from the card\'s Show all button, the tab\'s All button, or a second click on the same count', function() {
+    it('brings every step back from the card\'s Show all button, the pop-up\'s All button, or a second click on the same count', function() {
       var page = start();
+      function names() { return Array.prototype.map.call(document.querySelectorAll('#steps-pop .qm-step .qm-step-name'), function(n) { return n.textContent.trim(); }); }
       click(page.querySelector('.qm-journey-counts .is-failure button'));
-      scope.setTab('processing'); root.$digest();
-      expect(rowNames(page)).toEqual(['CREATE_PROPOSAL']);
+      expect(names()).toEqual(['CREATE_PROPOSAL']);
+      scope.closeSteps(); root.$digest();
       click(page.querySelector('.qm-showall'));
-      expect(rowNames(page).length).toBe(5);
       expect(page.querySelector('.qm-showall')).toBeNull();
-      click(page.querySelector('.qm-journey-counts .is-failure button'));
-      click(page.querySelector('#detail-panel-processing .qm-stepchip'));  // the All button
-      expect(rowNames(page).length).toBe(5);
-      click(page.querySelector('.qm-journey-counts .is-failure button'));
-      click(page.querySelector('.qm-journey-counts .is-failure button'));
-      expect(rowNames(page).length).toBe(5);
-    });
-
-    it('has its own row of counts in the tab and an All button, sharing the same pick', function() {
-      var page = start();
-      scope.setTab('processing'); root.$digest();
-      var all = page.querySelector('#detail-panel-processing .qm-stepchip');
-      expect(all.textContent.replace(/\s+/g, ' ').trim()).toBe('5 all');
-      expect(all.getAttribute('aria-pressed')).toBe('true');
-      click(page.querySelector('#detail-panel-processing .qm-stepchip.is-success'));
-      expect(rowNames(page)).toEqual(['ADDRESS_VALIDATION', 'CREATE_CONTACT']);
-      expect(all.getAttribute('aria-pressed')).toBe('false');
-      expect(page.querySelector('.qm-journey-counts .is-success button').getAttribute('aria-pressed')).toBe('true');
+      click(page.querySelector('#journey-steps-toggle'));
+      expect(names().length).toBe(5);
+      click(document.querySelector('#steps-pop .qm-stepchip.is-failure'));
+      expect(names()).toEqual(['CREATE_PROPOSAL']);
+      click(document.querySelector('#steps-pop .qm-stepchip'));  // the All button
+      expect(names().length).toBe(5);
+      click(document.querySelector('#steps-pop .qm-stepchip.is-failure'));
+      click(document.querySelector('#steps-pop .qm-stepchip.is-failure'));
+      expect(names().length).toBe(5);
     });
 
     it('is lifted by Escape, a click on blank space (also inside the card or the tab), the Reload button and a new load, but not by a click on a button or inside the step list', function() {
       var page = start();
       document.body.appendChild(page);
-      function pick() { scope.ui.stepFocus = 'failure'; scope.activeTab = 'processing'; root.$digest(); }
+      function pick() { scope.ui.stepFocus = 'failure'; scope.activeTab = 'errors'; root.$digest(); }
       pick();
       click(page.querySelector('.qm-steplist'));
       click(page.querySelector('.qm-tabset'));
@@ -357,11 +324,11 @@ describe('Quote journey, quote retry and Mark completed', function() {
     });
   });
 
-  describe('the Processing tab without repeated information', function() {
+  describe('the Errors tab without repeated information', function() {
     it('has no hint line, no Monitoring card when there is no monitoring data, and no Scope column repeating QUOTE', function() {
       var page = start();
-      scope.setTab('processing'); scope.$root.$digest();
-      var panel = page.querySelector('#detail-panel-processing');
+      scope.setTab('errors'); scope.$root.$digest();
+      var panel = page.querySelector('#detail-panel-errors');
       expect(panel.textContent).not.toMatch(/listed first|Not available|Monitoring/);
       expect(panel.querySelector('.qm-monitor')).toBeNull();
       var scopes = Array.prototype.map.call(panel.querySelectorAll('.qm-steprow-scope'), function(n) { return n.textContent.trim(); });
@@ -375,7 +342,7 @@ describe('Quote journey, quote retry and Mark completed', function() {
     it('shows the Monitoring facts that have a value, in one line, and nothing for the ones that are empty', function() {
       var page = start();
       scope.monitoring = { pollingStatus: 'POLLING', sqoStatus: null, attemptCount: 2, maxRetries: 5, isCompleted: false };
-      scope.setTab('processing'); scope.$root.$digest();
+      scope.setTab('errors'); scope.$root.$digest();
       var facts = Array.prototype.map.call(page.querySelectorAll('.qm-monitor-fact'), function(n) { return n.textContent.replace(/\s+/g, ' ').trim(); });
       expect(facts).toEqual(['Polling status POLLING', 'Attempts 2 of 5', 'Completed No']);
     });
@@ -410,7 +377,6 @@ describe('Quote journey, quote retry and Mark completed', function() {
 
     it('keeps the "Stopped at" line when a step failed but the quote itself is not failed', function() {
       var page = start({ data: fixture('IN_PROGRESS') });
-      expect(page.querySelector('.qm-spotlight')).toBeNull();
       expect(page.querySelector('.qm-journey-status').textContent).toContain('Stopped at CREATE_PROPOSAL');
     });
 
@@ -460,11 +426,10 @@ describe('Quote journey, quote retry and Mark completed', function() {
       expect(retry.textContent.trim()).toBe('Retry');
       expect(page.querySelector('.qm-retry-wrap').getAttribute('title')).toBe('Coming soon');
       expect(page.querySelector('.qm-retry-wrap').textContent).not.toContain('Coming soon');
-      expect(page.querySelector('#spotlight-retry')).toBeNull();
-      scope.setTab('processing'); root.$digest();
-      expect(Array.prototype.every.call(page.querySelectorAll('#detail-panel-processing button'), function(b) { return /qm-stepchip|qm-steprow-errs|qm-link-pill/.test(b.className); })).toBe(true);
-      expect(page.querySelector('#detail-panel-processing table')).toBeNull(); // a list of steps, with no column that repeats QUOTE on every row
-      expect(page.querySelector('#detail-panel-processing .qm-error-retry, #detail-panel-processing .qm-steprow button.btn')).toBeNull();
+            scope.setTab('errors'); root.$digest();
+      expect(Array.prototype.every.call(page.querySelectorAll('#detail-panel-errors button'), function(b) { return /qm-stepchip|qm-steprow-errs|qm-link-pill/.test(b.className); })).toBe(true);
+      expect(page.querySelector('#detail-panel-errors table')).toBeNull(); // a list of steps, with no column that repeats QUOTE on every row
+      expect(page.querySelector('#detail-panel-errors .qm-error-retry, #detail-panel-errors .qm-steprow button.btn')).toBeNull();
       scope.openRetryDialog(); root.$digest();
       angular.element(retry).triggerHandler('click'); root.$digest();
       expect(scope.retry.open).toBe(false);

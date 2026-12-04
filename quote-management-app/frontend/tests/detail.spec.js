@@ -183,12 +183,12 @@ describe('Unified quote detail workspace', function() {
     expect(scope.errorRows[0].itemId).toBe('LEAF');
     expect(scope.sites[0].productItems[0].children[0].children[0]._hasFailedStep).toBe(true);
     scope.setSiteFilter('SITE-A');
-    expect(scope.filteredProcessingSteps().length).toBe(2);
+    expect(scope.errorSteps().length).toBe(1);
     expect(scope.filteredErrors().length).toBe(2);
     expect(scope.filteredSites().length).toBe(1);
     expect(scope.promotionGroups().length).toBe(1);
     scope.clearSiteFilter();
-    expect(scope.filteredProcessingSteps().length).toBe(3);
+    expect(scope.errorSteps().length).toBe(2); // steps with errors; a step with none is only in the steps pop-up
     expect(scope.filteredErrors().length).toBe(3);
   });
 
@@ -235,9 +235,9 @@ describe('Unified quote detail workspace', function() {
       expect(element[0].querySelector('[role="tabpanel"]')).not.toBeNull();
       expect(element[0].querySelector('[role="tab"][aria-selected="true"]').textContent).toContain(tab.label);
     });
-    scope.setTab('processing'); root.$digest();
+    scope.setTab('errors'); root.$digest();
     // The only buttons in the tab are the status filters; there are no Retry or action buttons per step.
-    expect(Array.prototype.every.call(element[0].querySelectorAll('#detail-panel-processing button'), function(b) { return /qm-stepchip|qm-steprow-errs|qm-link-pill/.test(b.className); })).toBe(true);
+    expect(Array.prototype.every.call(element[0].querySelectorAll('#detail-panel-errors button'), function(b) { return /qm-stepchip|qm-steprow-errs|qm-link-pill/.test(b.className); })).toBe(true);
     expect(element[0].querySelector('#retry-quote').disabled).toBe(true);
     config.features = originalFeatures;
   });
@@ -257,7 +257,7 @@ describe('Unified quote detail workspace', function() {
     expect(siteCard.querySelectorAll('.qm-kv-grid .qm-kv').length).toBeGreaterThan(8);
     expect(panel('products').querySelectorAll('.qm-product').length).toBe(
       scope.filteredSites().reduce(function(total, site) { return total + site.visibleItems.length; }, 0));
-    expect(panel('processing').querySelectorAll('.qm-error').length).toBe(scope.filteredErrors().length);
+    expect(panel('errors').querySelectorAll('.qm-error').length).toBe(scope.filteredErrors().length);
     expect(scope.tabs.map(function(t) { return t.id; })).not.toContain('events');
   });
 

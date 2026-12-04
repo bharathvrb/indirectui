@@ -112,7 +112,7 @@ const overlay = () => {
   let link = page.locator('a.qm-link-button', { hasText: EXTERNAL_ID }).first();
   if (!(await link.count())) link = page.locator('a.qm-link-button').first();
   await to(link); await sleep(900); await link.click();
-  await page.waitForSelector('.qm-spotlight'); await sleep(1800);
+  await page.waitForSelector('.qm-journey'); await sleep(1800);
   await cap('The header shows the quote, its state, IDs, who created it and when', '4'); await sleep(3000);
   await cap('Reload, Retry (coming soon) and Mark completed sit at the top', '4');
   for (const sel of ['.qm-quote-head-actions button:has-text("Reload")', '#retry-quote', '#mark-completed']) { await to(page.locator(sel)); await sleep(900); }
@@ -122,9 +122,8 @@ const overlay = () => {
   await scrollTo(300); await cap('The processing journey shows every step and where it stopped', '5'); await sleep(3000);
   await cap('View all steps opens a pop-up with every step as a tile', '5');
   await click(page.locator('#journey-steps-toggle')); await page.waitForSelector('#steps-pop'); await sleep(3600);
-  await click(page.locator('#steps-pop-close')); await sleep(900);
-  await cap('View details opens the failed step and its errors in the Processing tab', '5');
-  await click(page.locator('#spotlight-errors')); await page.waitForSelector('#detail-panel-processing .qm-steprow.is-failure.is-open'); await sleep(4200);
+  await cap('A step with errors opens in the Errors tab', '5');
+  await click(page.locator('#steps-pop .qm-step.is-failure .qm-step-open')); await page.waitForSelector('#detail-panel-errors .qm-steprow.is-failure.is-open'); await sleep(4200);
 
   // 6. Mark completed: review before anything is sent (nothing is confirmed in the tour)
   await scrollTo(0); await sleep(500);
@@ -136,13 +135,13 @@ const overlay = () => {
 
   // 7. Tabs
   await cap('Customer, sites, products, promotions, processing, payload and contracts are one click away', '7');
-  const tabs = ['customer', 'sites', 'products', 'promotions', 'processing', 'payload', 'contract'];
+  const tabs = ['customer', 'sites', 'products', 'promotions', 'errors', 'payload', 'contract'];
   // Bring the tab bar to the top of the window first, so each tab's content is what the viewer sees.
   const toTabs = async () => { await page.evaluate(() => { const bar = document.querySelector('.qm-tabset'); window.scrollTo({ top: Math.max(0, bar.getBoundingClientRect().top + window.scrollY - 76), behavior: 'smooth' }); }); await sleep(1000); };
   await toTabs();
   for (const t of tabs) {
     await click(page.locator('#detail-tab-' + t)); await toTabs(); await sleep(1500);
-    if (t === 'customer' || t === 'processing') { await scrollTo((await page.evaluate(() => window.scrollY)) + 330); await sleep(1100); await toTabs(); }
+    if (t === 'customer' || t === 'errors') { await scrollTo((await page.evaluate(() => window.scrollY)) + 330); await sleep(1100); await toTabs(); }
   }
   await scrollTo(0); await sleep(600);
 

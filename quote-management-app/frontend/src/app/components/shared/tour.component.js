@@ -42,8 +42,8 @@ angular.module('quoteManagement')
       // Chapter start times in seconds, matching the recorded tour (src/assets/media/quote-management-tour.mp4 and .webm).
       ctrl.chapters = [
         { label: 'Sign in', time: 0 }, { label: 'Home', time: 10.1 }, { label: 'Filters', time: 21.8 }, { label: 'Open a quote', time: 34.5 },
-        { label: 'Journey and errors', time: 48.6 }, { label: 'Mark completed', time: 65.4 }, { label: 'Tabs', time: 76.7 },
-        { label: 'Search', time: 109.6 }, { label: 'Support tickets', time: 125.1 }
+        { label: 'Journey and errors', time: 48.6 }, { label: 'Mark completed', time: 63.9 }, { label: 'Tabs', time: 75.8 },
+        { label: 'Search', time: 108.3 }, { label: 'Support tickets', time: 123.9 }
       ];
       ctrl.open = function() {
         returnFocus = document.activeElement;
