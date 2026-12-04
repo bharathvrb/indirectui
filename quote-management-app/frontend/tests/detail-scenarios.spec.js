@@ -194,7 +194,7 @@ describe('Quote detail scenarios', function() {
       scope.clearErrorFilters();
       scope.setSiteFilter('SITE-A');
       expect(scope.filteredErrors().length).toBe(1);
-      expect(scope.filteredProcessingSteps().length).toBe(1);
+      expect(scope.errorSteps().length).toBe(1);
       expect(scope.filteredSites().length).toBe(1);
       scope.errorItemId = 'OTHER';
       expect(scope.filteredErrors().length).toBe(0);
@@ -234,7 +234,7 @@ describe('Quote detail scenarios', function() {
       scope.jumpToContact('MISSING');
       expect(scope.navigationNotice).toContain('contact is not present');
       scope.showItemErrors(scope.sites[0].productItems[0]);
-      expect([scope.activeTab, scope.errorItemId]).toEqual(['processing', 'ROOT']);
+      expect([scope.activeTab, scope.errorItemId]).toEqual(['errors', 'ROOT']);
       expect(scope.sites[0].productItems[0]._hasFailedStep).toBe(true);
       timeout.flush();
     });

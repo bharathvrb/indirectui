@@ -57,7 +57,7 @@ angular.module('quoteManagement')
       $scope.tabs = [
         { id: 'customer', label: 'Customer', icon: 'bi-building' }, { id: 'sites', label: 'Sites', icon: 'bi-geo-alt' },
         { id: 'products', label: 'Products', icon: 'bi-box-seam' }, { id: 'promotions', label: 'Promotions', icon: 'bi-tags' },
-        { id: 'processing', label: 'Processing', icon: 'bi-diagram-3' },
+        { id: 'errors', label: 'Errors', icon: 'bi-bug' },
         { id: 'payload', label: 'Payload', icon: 'bi-braces' },
         { id: 'contract', label: 'Contracts', icon: 'bi-file-earmark-text' }
       ];
@@ -963,7 +963,7 @@ angular.module('quoteManagement')
         var counts = {
           customer: $scope.customerContacts.length, sites: $scope.detailStats.siteCount,
           products: $scope.detailStats.productCount, promotions: $scope.promotions.length,
-          processing: $scope.processingSteps.length,
+          errors: $scope.errorRows.length,
           contract: ($scope.contract.soa ? 1 : 0) + ($scope.contract.msa ? 1 : 0)
         };
         return counts[tab];
@@ -1014,9 +1014,7 @@ angular.module('quoteManagement')
         return value ? QuoteJourney.statusInfo(value).label : '—';
       };
 
-      // The step grid stays closed until asked for; the failure panel and the journey header both open it.
-
-      // The step counts are filters: a count narrows the steps to that status, here and in the Processing tab, and a second
+      // The step counts are filters: a count narrows the steps in the pop-up to that status, and a second
       // click lifts it. The pick is temporary (never kept in the address): Escape, empty page space, a new load or a reload
       // all show every step again.
       var STEP_CHIPS = [
@@ -1035,8 +1033,7 @@ angular.module('quoteManagement')
         }) };
         return chipCache.chips;
       };
-      // goToTab: a count in the summary card takes the person to the one Processing tab, where the steps and their errors are.
-      $scope.toggleStepFocus = function(tone, fromCard) {
+            $scope.toggleStepFocus = function(tone, fromCard) {
         $scope.ui.stepFocus = $scope.ui.stepFocus === tone ? '' : tone;
         // In the summary card a count opens the steps pop-up, filtered to that status.
         if ($scope.ui.stepFocus && fromCard) $scope.openSteps();
@@ -1207,14 +1204,18 @@ angular.module('quoteManagement')
         return $scope.sites.filter(function(site) { return String(site.siteId) === String($scope.selectedSiteId); });
       };
 
-      $scope.filteredProcessingSteps = function() {
-        var focus = $scope.ui.stepFocus;
-        if (!$scope.selectedSiteId && !focus && !$scope.errorItemId) return $scope.processingSteps;
+      // The Errors tab lists the steps that reported errors, plus any failed step (even one with no error rows).
+      $scope.errorSteps = function() {
         return $scope.processingSteps.filter(function(step) {
           return (!$scope.selectedSiteId || String(step.siteId) === String($scope.selectedSiteId)) &&
-            (!focus || QuoteJourney.toneOf(step.stepStatus) === focus) &&
-            // "View related errors" on a product: only the steps that reported errors for that item.
-            (!$scope.errorItemId || $scope.stepErrors(step).length > 0);
+            ($scope.stepErrors(step).length > 0 || (!$scope.errorItemId && $scope.stepTone(step) === 'failure'));
+        });
+      };
+      // A tile in the steps pop-up opens the Errors tab only when the step has something to show there.
+      $scope.stepHasErrors = function(tile) {
+        return $scope.processingSteps.some(function(step) {
+          return step.id !== null && String(step.id) === String(tile.id) &&
+            ($scope.stepTone(step) === 'failure' || $scope.errorRows.some(function(row) { return String(row.stepExecutionId) === String(step.id); }));
         });
       };
 
@@ -1291,8 +1292,8 @@ angular.module('quoteManagement')
         $scope.errorItemId = item.itemId;
         $scope.errorFilters = { source: '', code: '' };
         $scope.ui.stepFocus = '';
-        $scope.activeTab = 'processing';
-        focusElement('detail-tab-processing');
+        $scope.activeTab = 'errors';
+        focusElement('detail-tab-errors');
       };
       $scope.promotionGroups = function() {
         return $scope.promotionGroupRows.filter(function(group) {
@@ -1376,7 +1377,7 @@ angular.module('quoteManagement')
           if (target) target.focus();
         }));
       };
-      // ---- One Processing tab: each step carries its own errors. The failed step starts open; any other opens on a click.
+      // ---- Errors tab: each step carries its own errors. The failed step starts open; any other opens on a click.
       $scope.stepErrors = function(step) {
         return $scope.filteredErrors().filter(function(row) { return step.id !== null && String(row.stepExecutionId) === String(step.id); });
       };
@@ -1388,7 +1389,7 @@ angular.module('quoteManagement')
       };
       $scope.isStepOpen = function(step) { return step._open === undefined ? $scope.stepTone(step) === 'failure' : !!step._open; };
       $scope.toggleStepOpen = function(step) { step._open = !$scope.isStepOpen(step); };
-      // "View details" on the failure panel: the Processing tab, with the failed step open and in view.
+      // A step tile in the steps pop-up: the Errors tab, with that step open and in view.
       $scope.showStepErrors = function(step) {
         if (!step) return;
         var row = $scope.processingSteps.filter(function(s) { return s.id !== null && String(s.id) === String(step.id); })[0];
@@ -1397,8 +1398,8 @@ angular.module('quoteManagement')
         $scope.ui.stepsOpen = false;
         $scope.errorItemId = '';
         $scope.selectedSiteId = null;
-        $scope.activeTab = 'processing';
-        focusElement(row ? 'step-' + row._key : 'detail-tab-processing');
+        $scope.activeTab = 'errors';
+        focusElement(row ? 'step-' + row._key : 'detail-tab-errors');
       };
       $scope.retryDialogKeydown = function(event) { trapDialogFocus(event, 'retry-dialog', $scope.closeRetryDialog); };
       $scope.submitRetry = function() {

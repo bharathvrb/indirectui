@@ -24,7 +24,7 @@ A web workspace for **Orion Middleware (OMW) indirect quote requests**. Sales Su
 | --- | --- |
 | See what is happening across quotes | **Home**: the newest quotes, a **status ring** (Received, In progress, Failed, Completed, Other) that doubles as a filter, and a **Quotes to load** dial |
 | Find one quote | **Search** by quote request ID, external ID or proposal ID; **Sales Support Tickets** lists every quote linked to a ticket |
-| Understand a failure | One **Processing** tab: every step in order, the failed step open, and its errors (code, message, HTTP status, retry attempt) right inside it |
+| Understand a failure | The journey card names the step it stopped at and **View all N steps** shows every step as a tile; the **Errors** tab lists the failed step open with its errors (code, message, HTTP status, retry attempt) |
 | Review the quote | Tabs for **Customer** (with contacts and address, CSV export), **Sites**, **Products**, **Promotions**, **Payload** and **Contracts** |
 | Fix a stuck quote | **Mark completed**: confirm, add a comment, and the quote's state becomes Manual complete (counted as Success); no step is touched. **Retry** is built and waits for the backend API |
 | Work safely | Sign in with company SSO or a username and password; no credential for the backend ever reaches the browser |
@@ -174,7 +174,7 @@ sequenceDiagram
     API->>QD: GET /quote?quoteRequestId=… (service token)
     QD-->>API: Customer, contacts, sites, items, stepExecutions, errorDetails, payload
     API-->>UI: Same JSON (provider error bodies never pass through)
-    UI-->>User: Header, journey ring, failure panel and seven tabs
+    UI-->>User: Header, journey ring and seven tabs
 ```
 
 *Errors:* 403 shows **Access denied**, 404 **Quote not found**, 410 **Quote archived**, anything else "Unable to load quote details" with the tracking ID.
@@ -190,13 +190,15 @@ flowchart TD
     A --> M
     M -->|Yes| S["Shown inside that step's row"]
     M -->|No| O["Row 'Other errors'<br/>(nothing is hidden)"]
-    J -->|"quote failed"| F["Red failure panel:<br/>failed step, code, message"]
-    F -->|View details| P["Processing tab, failed step open"]
+    J -->|"quote failed"| F["Status line:<br/>Stopped at the failed step"]
+    P["Errors tab: steps with errors,<br/>failed step open"]
     J -->|click a count or View all| P2["Steps pop-up: every step as a tile,<br/>filterable by status"]
-    P2 -->|"click a tile"| P
+    S --> P
+    O --> P
+    P2 -->|"click a tile with errors"| P
 ```
 
-The **View all N steps** pop-up shows every step as a coloured tile under a progress strip; Escape, the close button or a click outside closes it, and a tile opens that step in the Processing tab. Failed steps are listed first, then pending, then finished. **Not required** steps are shown but left out of the percentage. A failed step with no error rows says "QuoteData sent no error details for this step."
+The **View all N steps** pop-up shows every step as a coloured tile under a progress strip; Escape, the close button or a click outside closes it, and a tile that has errors (or failed) opens that step in the Errors tab. Steps in the pop-up run in flow order. **Not required** steps are shown but left out of the percentage. A failed step with no error rows says "QuoteData sent no error details for this step."
 
 ### 7. Customer, Sites, Products, Promotions and Payload
 
@@ -206,7 +208,7 @@ All read the answer already loaded in feature 5; there is no extra backend call.
 | --- | --- | --- |
 | Customer | Profile, key facts, address, contacts; **Export CSV** (built in the browser) | `customerName`, `tradingName`, `customerType`, `industry`, `cust*` address fields, `contacts` |
 | Sites | One card per site with its details and product items | `sites` |
-| Products | Each product item with its options; **View related errors** opens the Processing tab for that item | `items` |
+| Products | Each product item with its options; **View related errors** opens the Errors tab for that item | `items` |
 | Promotions | Promotions applied to the quote, with the product items they relate to | the `promotion` data of each item in `items` |
 | Payload | The original quote payload, formatted | `quotePayload` |
 
@@ -301,7 +303,7 @@ flowchart LR
 ```
 
 * The journey ring shows `finished steps ÷ applicable steps`; **Not required** steps are shown but ignored in the percentage.
-* The failed step is always shown first in the Processing tab, then pending steps, then finished ones.
+* The Errors tab lists only steps that reported errors, or that failed, in flow order; steps with nothing to report are in the steps pop-up.
 * Status is never shown by colour alone: every state also has a word and an icon.
 
 ---
