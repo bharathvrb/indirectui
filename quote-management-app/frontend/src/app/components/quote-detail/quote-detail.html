@@ -81,9 +81,6 @@
           </div>
           <button type="button" id="steps-pop-close" class="qm-sp-close" ng-click="closeSteps()" aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
         </header>
-        <div class="qm-sp-strip" aria-hidden="true">
-          <i ng-repeat="step in journey.steps track by step._key" class="is-{{step.tone}}" ng-class="{'is-dim': !stepVisible(step)}" title="{{step.order}}. {{step.stepName}}: {{step.statusLabel}}"></i>
-        </div>
         <div class="qm-sp-filters" role="group" aria-label="Show steps by status">
           <button type="button" class="qm-stepchip" ng-class="{'is-active': !ui.stepFocus}" aria-pressed="{{!ui.stepFocus}}" ng-click="showAllSteps()"><b>{{journey.total}}</b> all</button>
           <button type="button" class="qm-stepchip is-{{chip.tone}}" ng-repeat="chip in stepChips() track by chip.tone" ng-class="{'is-active': ui.stepFocus === chip.tone}"
