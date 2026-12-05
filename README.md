@@ -198,7 +198,7 @@ flowchart TD
     P2 -->|"click a tile with errors"| P
 ```
 
-The **View all N steps** pop-up shows every step as a coloured tile under a progress strip; Escape, the close button or a click outside closes it, and a tile that has errors (or failed) opens that step in the Errors tab. Steps in the pop-up run in flow order. **Not required** steps are shown but left out of the percentage. A failed step with no error rows says "QuoteData sent no error details for this step."
+The **View all N steps** pop-up shows every step as a coloured tile; Escape, the close button or a click outside closes it, and a tile that has errors (or failed) opens that step in the Errors tab. Steps in the pop-up run in flow order. **Not required** steps are shown but left out of the percentage. A failed step with no error rows says "QuoteData sent no error details for this step."
 
 ### 7. Customer, Sites, Products, Promotions and Payload
 

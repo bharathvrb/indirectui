@@ -1342,14 +1342,6 @@ body.is-login .app-topbar .qm-topbar-actions { margin-left: auto; }
 .qm-sp-close { z-index: 1; display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid rgba(255, 255, 255, .4); border-radius: 50%; background: rgba(255, 255, 255, .16); color: #fff; cursor: pointer; transition: background .15s, transform .15s; }
 .qm-sp-close:hover { background: rgba(255, 255, 255, .3); transform: rotate(90deg); }
 .qm-sp-close:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
-.qm-sp-strip { display: flex; gap: 4px; padding: 16px 26px 4px; }
-.qm-sp-strip i { flex: 1; height: 10px; min-width: 4px; border-radius: 6px; background: var(--qm-border-strong); transition: opacity .2s, transform .2s; transform-origin: center bottom; animation: sp-grow .5s cubic-bezier(.2, .9, .25, 1.1) both; }
-.qm-sp-strip i:hover { transform: scaleY(1.7); }
-.qm-sp-strip i.is-success { background: var(--qm-green-solid); }
-.qm-sp-strip i.is-failure { background: var(--qm-red); }
-.qm-sp-strip i.is-progress { background: var(--qm-amber); }
-.qm-sp-strip i.is-notrequired { background: transparent; box-shadow: inset 0 0 0 1.5px var(--qm-border-strong); }
-.qm-sp-strip i.is-dim { opacity: .22; }
 .qm-sp-filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 26px 14px; }
 .qm-sp-grid { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(205px, 1fr)); gap: 8px; margin: 0; padding: 4px 26px 20px; list-style: none; overflow-y: auto; overscroll-behavior: contain; align-content: start; }
 /* Compact tiles inside the pop-up */
@@ -1366,8 +1358,8 @@ body.is-login .app-topbar .qm-topbar-actions { margin-left: auto; }
     .qm-sp { top: auto; bottom: 0; left: 0; width: 100vw; max-height: 92vh; border-radius: 24px 24px 0 0; transform: none; animation: sp-up .35s cubic-bezier(.2, .9, .25, 1) both; }
     .qm-sp-head { padding: 18px; gap: 14px; }
     .qm-sp-percent b { font-size: 2.25rem; }
-    .qm-sp-strip, .qm-sp-filters { padding-left: 18px; padding-right: 18px; }
+    .qm-sp-filters { padding-left: 18px; padding-right: 18px; }
     .qm-sp-grid { grid-template-columns: 1fr; padding: 4px 18px 16px; }
     @keyframes sp-up { from { transform: translateY(40px); opacity: 0; } }
 }
-@media (prefers-reduced-motion: reduce) { .qm-sp, .qm-sp-backdrop, .qm-sp-strip i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .qm-sp, .qm-sp-backdrop { animation: none; } }

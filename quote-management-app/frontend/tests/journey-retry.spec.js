@@ -100,7 +100,7 @@ describe('Quote journey, quote retry and Mark completed', function() {
       expect(Array.prototype.map.call(tiles, function(t) { return /is-(\w+)/.exec(t.className)[1]; })).toEqual(['success', 'success', 'failure', 'pending', 'pending']);
       expect(tiles[0].textContent).toContain('Success');
       expect(tiles[2].textContent).toContain('Failed');
-      expect(pop.querySelectorAll('.qm-sp-strip i').length).toBe(5);
+      expect(pop.querySelector('.qm-sp-strip')).toBeNull();
       expect(pop.textContent).toContain('2 of 5 steps finished');
       scope.closeSteps(); root.$digest();
       expect(document.getElementById('steps-pop')).toBeNull();
