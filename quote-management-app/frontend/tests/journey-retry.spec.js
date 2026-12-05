@@ -101,7 +101,7 @@ describe('Quote journey, quote retry and Mark completed', function() {
       expect(tiles[0].textContent).toContain('Success');
       expect(tiles[2].textContent).toContain('Failed');
       expect(pop.querySelector('.qm-sp-strip')).toBeNull();
-      expect(pop.textContent).toContain('2 of 5 steps finished');
+      expect(pop.textContent).not.toContain('steps finished');
       scope.closeSteps(); root.$digest();
       expect(document.getElementById('steps-pop')).toBeNull();
     });
